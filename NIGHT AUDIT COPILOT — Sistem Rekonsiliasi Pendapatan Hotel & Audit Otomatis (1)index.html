@@ -1,0 +1,2316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>NIGHT AUDIT COPILOT — Sistem Rekonsiliasi Pendapatan Hotel &amp; Audit Otomatis</title>
+  <meta name="description" content="Night Audit Copilot: rekonsiliasi pendapatan hotel deterministik R0–R6 (data simulasi)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Night Audit Copilot — Rekonsiliasi Pendapatan Hotel" />
+  <meta property="og:description" content="Rekonsiliasi night audit R0–R6: temuan, keputusan auditor, dashboard, dan ekspor CSV/JSON." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌙%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: { xs: '0 1px 2px 0 rgb(15 41 74 / 0.06)', '2xs': '0 1px 1px 0 rgb(15 41 74 / 0.05)' },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navybase: '#0F294A',
+            navydark: '#0B1F38',
+            sapphire: '#1D4ED8',
+            royal: '#2563EB',
+            icebg: '#EEF4FB',
+            icesoft: '#F6FAFF',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* High-comfort blue daylight-slate palette & crisp tabular numeric rendering */
+    :root { box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 0px); }
+    html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+    body {
+      background-color: #EEF4FB;
+      color: #0F294A;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E2ECF8;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #93B4DC;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #648EC2;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#EEF4FB] text-[#0F294A] antialiased selection:bg-blue-600/20 selection:text-blue-950">
+  <!-- Toast / Status Banner Container (No alert() or confirm()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Top Navigation Header (Deep Navy-Cobalt) -->
+  <header class="sticky top-0 z-30 border-b border-blue-900/80 bg-[#0F294A]/95 backdrop-blur-md text-white shadow-md">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <!-- Row 1: Brand + Primary Navigation Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b border-blue-800/70">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 border border-sky-300/35 text-sky-300">
+            <!-- Shield Check Icon -->
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5.25-3.5 9.74-7 11-3.5-1.26-7-5.75-7-11V7l7-4z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">NIGHT AUDIT COPILOT</span>
+              <span class="inline-flex items-center rounded-full border border-sky-300/35 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">
+                Revenue Engine v2.4 (Simulasi)
+              </span>
+            </div>
+            <p class="text-xs text-blue-200/85 truncate">
+              Sistem Rekonsiliasi Pendapatan Hotel &amp; Audit Otomatis (PMS • POS • Settlement)
+            </p>
+          </div>
+        </div>
+
+        <!-- Primary View Tabs -->
+        <nav aria-label="Navigasi Utama" class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-tab="reconciliation"
+            onclick="switchTab('reconciliation')"
+            class="tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer bg-[#2563EB] text-white shadow-sm shadow-blue-950/60 border border-blue-400/30"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+            </svg>
+            <span>Pusat Rekonsiliasi</span>
+          </button>
+
+          <button
+            type="button"
+            data-tab="dashboard"
+            onclick="switchTab('dashboard')"
+            class="tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition cursor-pointer text-blue-100 hover:bg-[#163A66] hover:text-white border border-transparent hover:border-blue-700/70"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
+            </svg>
+            <span>Dashboard Audit</span>
+          </button>
+
+          <button
+            type="button"
+            data-tab="folios"
+            onclick="switchTab('folios')"
+            class="tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition cursor-pointer text-blue-100 hover:bg-[#163A66] hover:text-white border border-transparent hover:border-blue-700/70"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Manajemen Folio</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Row 2: Audit Context Strip & Quick Audit Action -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 py-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="header-audit-badge" class="inline-flex items-center gap-1.5 rounded-md border border-blue-700/80 bg-[#163A66] px-2.5 py-1 font-medium text-blue-50">
+            <svg class="h-3.5 w-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <span>Audit 22/11/2026</span>
+          </span>
+
+          <span id="header-decided-badge" class="inline-flex items-center gap-1.5 rounded-md border border-blue-700/80 bg-[#163A66] px-2.5 py-1 font-semibold text-blue-50">
+            <span>Diputuskan</span>
+            <span id="header-decided-count" class="font-mono text-emerald-300">0</span>
+            <span class="text-blue-300/60">/</span>
+            <span id="header-total-count" class="font-mono text-white">8</span>
+          </span>
+
+          <span id="header-guardrail-badge" class="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-blue-800/80 bg-[#0B1F38]/80 px-2.5 py-1 text-blue-200/90">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span>Deterministik R0–R6 + Guardrail Aktif</span>
+          </span>
+
+          <span id="header-closed-badge" style="display:none" class="items-center gap-1.5 rounded-md border border-teal-500/60 bg-teal-500/15 px-2.5 py-1 font-semibold text-teal-200">Audit Difinalisasi</span>
+        </div>
+
+        <button
+          type="button"
+          onclick="runQuickAudit()"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 active:bg-blue-700 border border-sky-300/30 px-3.5 py-1.5 text-xs font-bold text-white transition cursor-pointer shadow-sm"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <span>Jalankan Audit Cepat</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- ==================== TAB 1: PUSAT REKONSILIASI ==================== -->
+    <section id="view-reconciliation" class="space-y-6">
+      <!-- Page Heading -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F294A]">
+            Pusat Rekonsiliasi Night Audit
+          </h1>
+          <p class="mt-1 text-sm text-slate-600 max-w-3xl">
+            Eksekusi engine rekonsiliasi deterministik R0–R6, tinjau narasi AI guardrailed, pisahkan kebocoran kas/tarif (shortfall) dari overcharge, dan tetapkan keputusan audit harian.
+          </p>
+        </div>
+        <div id="night-audit-pill" class="inline-flex self-start sm:self-auto items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294A] shadow-xs">
+          <svg class="h-4 w-4 text-[#1D4ED8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+          </svg>
+          <span id="pill-audit-date">Malam audit 22/11/2026</span>
+        </div>
+      </div>
+
+      <!-- Konfigurasi Malam Audit Card -->
+      <div class="rounded-2xl border border-blue-200/90 bg-white p-5 sm:p-6 shadow-sm">
+        <div class="mb-5">
+          <h2 class="text-base sm:text-lg font-bold text-[#0F294A]">Konfigurasi Malam Audit</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Atur tanggal, kas fisik laci vs kas POS, dan kamar in-house tambahan tanpa folio. Kamar in-house dari folio berstatus <span class="text-[#0F294A] font-semibold">In-House</span> diperiksa otomatis.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Tanggal Audit -->
+          <div>
+            <label for="cfg-audit-date" class="block text-xs font-semibold text-[#0F294A] mb-1.5">
+              Tanggal Audit
+            </label>
+            <input
+              id="cfg-audit-date"
+              type="date"
+              value="2026-11-22"
+              onchange="updateAuditDate(this.value)"
+              class="w-full rounded-xl border border-blue-200 bg-[#F8FBFF] px-3.5 py-2.5 text-sm text-[#0F294A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+            <p id="cfg-date-preview" class="mt-1 text-[11px] text-slate-500">Format tampilan: 22/11/2026</p>
+          </div>
+
+          <!-- Kas Fisik Laci (Rp) -->
+          <div>
+            <label for="cfg-kas-fisik" class="block text-xs font-semibold text-[#0F294A] mb-1.5">
+              Kas Fisik Laci (Rp)
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-blue-700/75">Rp</span>
+              <input
+                id="cfg-kas-fisik"
+                type="text"
+                inputmode="numeric"
+                value="1.700.000"
+                onfocus="handleCurrencyFocus(this)"
+                onblur="handleCurrencyBlur(this, 'kasFisik')"
+                oninput="handleCurrencyLiveInput(this, 'kasFisik')"
+                class="w-full rounded-xl border border-blue-200 bg-[#F8FBFF] pl-10 pr-3.5 py-2.5 font-mono text-sm font-semibold text-[#0F294A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+            <p class="mt-1 text-[11px] text-slate-500">Uang tunai terhitung di laci kasir / safe malam</p>
+          </div>
+
+          <!-- Kas POS Restaurant/Bar (Rp) -->
+          <div>
+            <label for="cfg-kas-pos" class="block text-xs font-semibold text-[#0F294A] mb-1.5">
+              Kas POS Restaurant/Bar (Rp)
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-blue-700/75">Rp</span>
+              <input
+                id="cfg-kas-pos"
+                type="text"
+                inputmode="numeric"
+                value="1.850.000"
+                onfocus="handleCurrencyFocus(this)"
+                onblur="handleCurrencyBlur(this, 'kasPos')"
+                oninput="handleCurrencyLiveInput(this, 'kasPos')"
+                class="w-full rounded-xl border border-blue-200 bg-[#F8FBFF] pl-10 pr-3.5 py-2.5 font-mono text-sm font-semibold text-[#0F294A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+            <p class="mt-1 text-[11px] text-slate-500">Acuan kas/settlement POS Restaurant &amp; Bar (R6)</p>
+          </div>
+        </div>
+
+        <!-- Row 2: Kamar In-House Tanpa Folio & Rate Plan Kamar Tanpa Folio -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5 pt-5 border-t border-blue-100">
+          <!-- Kamar In-House Tanpa Folio -->
+          <div>
+            <label for="input-unfolio-room" class="block text-xs font-semibold text-[#0F294A] mb-1.5">
+              Kamar In-House Tanpa Folio
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="input-unfolio-room"
+                type="text"
+                placeholder="mis. 104 atau Kamar 205"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addUnfolioRoom();}"
+                class="flex-1 rounded-xl border border-blue-200 bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#0F294A] placeholder-slate-400 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+              <button
+                type="button"
+                onclick="addUnfolioRoom()"
+                class="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-[#E0EEFF] hover:bg-blue-200/80 px-3.5 py-2 text-xs font-bold text-[#1D4ED8] transition cursor-pointer shrink-0"
+              >
+                <span>+ Tambah</span>
+              </button>
+            </div>
+            <div id="unfolio-rooms-chips" class="mt-2.5 flex flex-wrap gap-2 min-h-[28px]"></div>
+          </div>
+
+          <!-- Rate Plan Kamar Tanpa Folio (opsional) -->
+          <div>
+            <label for="input-rateplan-room" class="block text-xs font-semibold text-[#0F294A] mb-1.5">
+              Rate Plan Kamar Tanpa Folio <span class="text-slate-500 font-normal">(opsional)</span>
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="input-rateplan-room"
+                type="text"
+                placeholder="kamar, mis. 201"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addRatePlanChip();}"
+                class="flex-1 rounded-xl border border-blue-200 bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#0F294A] placeholder-slate-400 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+              <input
+                id="input-rateplan-code"
+                type="text"
+                placeholder="plan, mis. DLX"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addRatePlanChip();}"
+                class="sm:w-36 rounded-xl border border-blue-200 bg-[#F8FBFF] px-3.5 py-2 text-sm font-mono text-[#0F294A] placeholder-slate-400 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+              <button
+                type="button"
+                onclick="addRatePlanChip()"
+                class="inline-flex items-center justify-center gap-1 rounded-xl border border-blue-200 bg-[#E0EEFF] hover:bg-blue-200/80 px-3.5 py-2 text-xs font-bold text-[#1D4ED8] transition cursor-pointer shrink-0"
+              >
+                <span>+ Tambah</span>
+              </button>
+            </div>
+            <div id="rateplan-chips" class="mt-2.5 flex flex-wrap gap-2 min-h-[28px]"></div>
+          </div>
+        </div>
+
+        <!-- Action Buttons Row -->
+        <div class="mt-6 pt-4 border-t border-blue-100 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onclick="executeNightAudit(true)"
+            class="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] active:bg-blue-800 px-4 py-2.5 text-sm font-bold text-white transition cursor-pointer shadow-sm"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Jalankan Night Audit</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="saveConfiguration()"
+            class="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-[#F6FAFF] hover:bg-[#E0EEFF] px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition cursor-pointer"
+          >
+            <svg class="h-4 w-4 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Simpan Konfigurasi</span>
+          </button>
+
+          <button type="button" onclick="toggleFinalizeAudit()" class="inline-flex items-center gap-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 px-4 py-2.5 text-sm font-semibold text-teal-800 transition cursor-pointer">
+            <span id="btn-finalize-label">Finalisasi Audit</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="resetSimulationData()"
+            class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-600 hover:text-[#0F294A] hover:bg-blue-100/70 transition cursor-pointer"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+            </svg>
+            <span>Reset Data Simulasi</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards Row (Fixed Math & Clear Polarity Separation) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- KPI 1: TOTAL TEMUAN -->
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 flex flex-col justify-between shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold tracking-wider uppercase text-blue-900/70">TOTAL TEMUAN</span>
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E0EEFF] text-[#1D4ED8] border border-blue-200">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-total-findings" class="text-3xl font-extrabold font-mono text-[#0F294A]">8</div>
+            <p id="kpi-findings-sub" class="mt-1 text-xs text-slate-500">Aturan R0–R6 aktif • 7 selisih, 1 cek rate plan</p>
+          </div>
+        </div>
+
+        <!-- KPI 2: POTENSI KEBOCORAN KAS & TARIF (SHORTFALL) -->
+        <div class="rounded-2xl border border-rose-200 bg-white p-5 flex flex-col justify-between shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold tracking-wider uppercase text-rose-700">KEBOCORAN KAS &amp; TARIF</span>
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-shortfall-total" class="text-2xl sm:text-3xl font-extrabold font-mono text-rose-600">Rp950.000</div>
+            <p id="kpi-shortfall-sub" class="mt-1 text-xs text-slate-500">Shortfall (R2×2 + R1 + R6 kas): Rp950.000</p>
+          </div>
+        </div>
+
+        <!-- KPI 3: SELISIH KAS (DRAWER VS POS) -->
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 flex flex-col justify-between shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold tracking-wider uppercase text-blue-900/70">SELISIH KAS</span>
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E0EEFF] text-[#1D4ED8] border border-blue-200">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-cash-diff" class="text-2xl sm:text-3xl font-extrabold font-mono text-rose-600">-Rp150.000</div>
+            <p id="kpi-cash-sub" class="mt-1 text-xs text-slate-500">Laci Rp1.700.000 vs POS Rp1.850.000 (R6)</p>
+          </div>
+        </div>
+
+        <!-- KPI 4: KEPUTUSAN AUDITOR -->
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 flex flex-col justify-between shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold tracking-wider uppercase text-blue-900/70">KEPUTUSAN AUDITOR</span>
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-teal-700 border border-teal-200">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div class="text-3xl font-extrabold font-mono text-[#0F294A]">
+              <span id="kpi-decided-num" class="text-teal-700">0</span>
+              <span class="text-slate-400 text-2xl">/</span>
+              <span id="kpi-decided-den" class="text-slate-600 text-2xl">8</span>
+            </div>
+            <div class="mt-2 h-1.5 w-full rounded-full bg-blue-100 overflow-hidden">
+              <div id="kpi-decided-bar" class="h-full bg-teal-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Math Breakdown Strip: Shortfall vs Overcharge vs Folio Terbuka vs Absolut vs Net -->
+      <div class="rounded-2xl border border-blue-200/90 bg-[#F6FAFF] p-4 sm:p-5 shadow-2xs">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">Rincian Kalkulasi Deterministik</span>
+              <span class="text-[11px] text-slate-600">(Memisahkan arah dampak selisih agar tidak tercampur)</span>
+            </div>
+            <p id="math-formula-note" class="text-xs text-slate-600 font-mono">
+              Shortfall Rp950.000 (R2+R1+R6) • Overcharge/Double Post Rp700.000 (R4+R5) • Folio Belum Nol Rp150.000 (R3)
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
+            <div class="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-rose-700 font-semibold">Shortfall (Kebocoran)</div>
+              <div id="breakdown-shortfall" class="mt-0.5 font-mono text-sm font-bold text-rose-600">Rp950.000</div>
+            </div>
+
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-amber-800 font-semibold">Overcharge / R4–R5</div>
+              <div id="breakdown-overcharge" class="mt-0.5 font-mono text-sm font-bold text-amber-700">+Rp700.000</div>
+            </div>
+
+            <div class="rounded-xl border border-blue-200 bg-[#E0EEFF]/70 px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-[#1D4ED8] font-semibold">Folio Belum Nol (R3)</div>
+              <div id="breakdown-openfolio" class="mt-0.5 font-mono text-sm font-bold text-[#1D4ED8]">+Rp150.000</div>
+            </div>
+
+            <div class="rounded-xl border border-blue-200 bg-white px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Absolut | Net</div>
+              <div class="mt-0.5 font-mono text-xs sm:text-sm font-bold text-[#0F294A]">
+                <span id="breakdown-abs">Rp1.800.000</span>
+                <span class="text-slate-300 mx-1">|</span>
+                <span id="breakdown-net" class="text-rose-600">-Rp100.000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aliran Temuan Rekonsiliasi Section -->
+      <div class="space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#0F294A]">Aliran Temuan Rekonsiliasi</h2>
+            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+              Diurutkan berdasarkan skor risiko (0–100) menurun. Narasi LLM hanya tampil setelah lolos guardrail angka; selain itu dipakai narasi template deterministik.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onclick="toggleAllPayloads()"
+            class="self-start lg:self-auto inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white hover:bg-[#E0EEFF] px-3.5 py-2 text-xs font-semibold text-[#0F294A] transition cursor-pointer shadow-2xs"
+          >
+            <svg class="h-4 w-4 text-[#1D4ED8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span id="toggle-all-payloads-label">Buka Semua Payload</span>
+          </button>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="relative lg:col-span-2">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              id="filter-search"
+              type="text"
+              placeholder="Cari kamar / folio / catatan..."
+              oninput="renderFindings()"
+              class="w-full rounded-xl border border-blue-200 bg-white pl-10 pr-3.5 py-2.5 text-sm text-[#0F294A] placeholder-slate-400 focus:border-[#1D4ED8] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="filter-rule" class="sr-only">Filter Aturan R0–R6</label>
+            <select
+              id="filter-rule"
+              onchange="renderFindings()"
+              class="w-full rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">Semua Aturan (R0–R6)</option>
+              <option value="R0">R0 — Rate Plan Tidak Dikenal</option>
+              <option value="R1">R1 — Tarif Diposting vs Rate Plan</option>
+              <option value="R2">R2 — Kamar In-House Tanpa Charge</option>
+              <option value="R3">R3 — Check-Out Belum Nol</option>
+              <option value="R4">R4 — Posting Ganda</option>
+              <option value="R5">R5 — No-Show/Batal Tetap Ditagih</option>
+              <option value="R6">R6 — Selisih Kas Fisik vs Sistem</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="filter-risk" class="sr-only">Filter Risiko</label>
+              <select
+                id="filter-risk"
+                onchange="renderFindings()"
+                class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs sm:text-sm text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Semua Risiko</option>
+                <option value="HIGH">Risiko Tinggi</option>
+                <option value="MEDIUM">Risiko Sedang</option>
+                <option value="LOW">Risiko Rendah</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="filter-decision" class="sr-only">Filter Keputusan</label>
+              <select
+                id="filter-decision"
+                onchange="renderFindings()"
+                class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs sm:text-sm text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Semua Keputusan</option>
+                <option value="Menunggu">Menunggu</option>
+                <option value="Setujui">Setujui</option>
+                <option value="Perlu Koreksi">Perlu Koreksi</option>
+                <option value="Eskalasi">Eskalasi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Findings List Container -->
+        <div id="findings-list" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DASHBOARD AUDIT ==================== -->
+    <section id="view-dashboard" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F294A]">
+            Dashboard Audit &amp; Analitik Selisih
+          </h1>
+          <p class="mt-1 text-sm text-slate-600">
+            Visualisasi perbandingan dampak absolut per aturan (R0–R6) serta komposisi kebocoran kas/tarif vs overcharge dan folio terbuka.
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">
+          <span>Periode:</span>
+          <strong id="dash-date-label" class="font-mono text-[#0F294A]">22/11/2026</strong>
+        </span>
+      </div>
+
+      <!-- Summary Metric Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-xs">
+          <div class="text-xs font-bold uppercase tracking-wider text-rose-700">Potensi Kebocoran (Shortfall)</div>
+          <div id="dash-shortfall" class="mt-2 text-2xl font-extrabold font-mono text-[#0F294A]">Rp950.000</div>
+          <p id="dash-shortfall-note" class="mt-1 text-xs text-slate-500">Terdiri atas R2 Kamar 103 (Rp350.000), R2 Kamar 104 (Rp350.000), R1 Kamar 102 (Rp100.000), dan R6 Kas (Rp150.000).</p>
+        </div>
+
+        <div class="rounded-2xl border border-amber-200 bg-white p-5 shadow-xs">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-800">Overcharge / Double Post (R4–R5)</div>
+          <div id="dash-overcharge" class="mt-2 text-2xl font-extrabold font-mono text-[#0F294A]">+Rp700.000</div>
+          <p id="dash-overcharge-note" class="mt-1 text-xs text-slate-500">Terdiri atas R4 Posting Ganda Kamar 106 (+Rp350.000) dan R5 No-Show/Batal Kamar 107 (+Rp350.000).</p>
+        </div>
+
+        <div class="rounded-2xl border border-blue-200 bg-white p-5 shadow-xs">
+          <div class="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">Total Dampak Absolut vs Net</div>
+          <div class="mt-2 text-2xl font-extrabold font-mono text-[#0F294A]">
+            <span id="dash-abs">Rp1.800.000</span>
+            <span class="text-slate-400 text-lg font-normal"> / </span>
+            <span id="dash-net" class="text-lg text-rose-600">-Rp100.000</span>
+          </div>
+          <p id="dash-abs-note" class="mt-1 text-xs text-slate-500">Termasuk R3 Check-Out Belum Nol Kamar 105 (+Rp150.000) dan R0 Rate Plan Kamar 109 (Rp0).</p>
+        </div>
+      </div>
+
+      <!-- SVG Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- SVG Bar Chart 1: Dampak Absolut per Aturan -->
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-[#0F294A]">Dampak Selisih Absolut per Aturan (|Rp|)</h2>
+              <p class="text-xs text-slate-500">Besar nominal selisih per aturan pada batch aktif</p>
+            </div>
+            <span class="rounded-md bg-[#E0EEFF] text-[#1D4ED8] px-2.5 py-1 text-[11px] font-mono font-semibold">SVG Bar</span>
+          </div>
+          <div id="svg-rule-chart-wrap" class="w-full overflow-x-auto"></div>
+        </div>
+
+        <!-- SVG Bar Chart 2: Kebocoran vs Overcharge vs Folio Terbuka -->
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-[#0F294A]">Komposisi Kategori Selisih Hotel</h2>
+              <p class="text-xs text-slate-500">Memisahkan shortfall kas/tarif dari overcharge &amp; saldo folio</p>
+            </div>
+            <span class="rounded-md bg-[#E0EEFF] text-[#1D4ED8] px-2.5 py-1 text-[11px] font-mono font-semibold">Breakdown</span>
+          </div>
+          <div id="svg-category-chart-wrap" class="w-full overflow-x-auto"></div>
+        </div>
+      </div>
+
+      <!-- Decision Progress Summary Table -->
+      <div class="rounded-2xl border border-blue-200/90 bg-white p-5 sm:p-6 shadow-xs">
+        <h2 class="text-base font-bold text-[#0F294A] mb-3">Ringkasan Keputusan Auditor per Status</h2>
+        <div id="dash-decision-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MANAJEMEN FOLIO ==================== -->
+    <section id="view-folios" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F294A]">
+            Manajemen Folio &amp; Ekspor Rekonsiliasi
+          </h1>
+          <p class="mt-1 text-sm text-slate-600">
+            Tinjauan status folio/kamar/kas beserta keputusan auditor dan catatan tindak lanjut untuk sinkronisasi ke Google Sheets / Apps Script.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="exportAuditCSV()"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 px-3.5 py-2 text-xs font-semibold text-teal-800 transition cursor-pointer"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            <span>Unduh CSV Rekonsiliasi</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="copyAuditJSON()"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer shadow-xs"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Salin JSON Payload</span>
+          </button>
+
+          <button type="button" onclick="shareLink()" class="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-[#E0EEFF] hover:bg-blue-200/80 px-3.5 py-2 text-xs font-bold text-[#1D4ED8] transition cursor-pointer">
+            <span>Bagikan Tautan</span>
+          </button>
+
+          <button type="button" onclick="exportStateFile()" class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white hover:bg-[#E0EEFF] px-3.5 py-2 text-xs font-semibold text-[#0F294A] transition cursor-pointer">
+            <span>Ekspor Data (.json)</span>
+          </button>
+
+          <label class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white hover:bg-[#E0EEFF] px-3.5 py-2 text-xs font-semibold text-[#0F294A] transition cursor-pointer focus-within:ring-2 focus-within:ring-blue-500/30">
+            <span>Impor Data</span>
+            <input type="file" accept="application/json,.json" class="sr-only" onchange="importStateFile(this)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Master Tarif & Data Folio (sumber data mesin R0–R5) -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div class="rounded-2xl border border-blue-200/90 bg-white p-5 shadow-xs">
+          <h2 class="text-base font-bold text-[#0F294A]">Master Tarif (Rate Plan)</h2>
+          <p class="text-xs text-slate-500 mb-3">Acuan R0/R1/R2 (simulasi — sesuaikan dengan tarif hotelmu). Kode di luar daftar memicu R0.</p>
+          <table class="w-full text-sm"><tbody id="rate-master-body" class="divide-y divide-blue-100"></tbody></table>
+          <div class="mt-3 flex gap-2">
+            <input id="new-rate-code" placeholder="kode, mis. VIP" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <input id="new-rate-amount" inputmode="numeric" placeholder="tarif / malam" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <button type="button" onclick="addRate()" class="shrink-0 rounded-lg border border-blue-200 bg-[#E0EEFF] px-3 py-1.5 text-xs font-bold text-[#1D4ED8] cursor-pointer">+ Tambah</button>
+          </div>
+        </div>
+
+        <div class="xl:col-span-2 rounded-2xl border border-blue-200/90 bg-white p-5 shadow-xs">
+          <h2 class="text-base font-bold text-[#0F294A]">Data Folio &amp; Reservasi</h2>
+          <p class="text-xs text-slate-500 mb-3">Setiap perubahan langsung menjalankan ulang aturan R0–R5 dan memperbarui temuan.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead><tr class="border-b border-blue-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-2 px-3">Folio</th><th class="py-2 px-3">Kamar</th><th class="py-2 px-3">Status</th><th class="py-2 px-3">Rate Plan</th>
+                <th class="py-2 px-3 text-right">Tarif Diposting</th><th class="py-2 px-3 text-right">Posting Ganda</th><th class="py-2 px-3 text-right">Saldo</th><th class="py-2 px-3">Kebijakan Charge</th><th></th>
+              </tr></thead>
+              <tbody id="folio-data-body" class="divide-y divide-blue-100"></tbody>
+            </table>
+          </div>
+          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+            <input id="nf-room" placeholder="kamar, mis. 110" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <select id="nf-status" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none"><option>In-House</option><option>Checked-Out</option><option>No-Show</option><option>Cancelled</option></select>
+            <input id="nf-plan" placeholder="rate plan, mis. STD" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <input id="nf-posted" inputmode="numeric" placeholder="tarif diposting" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <input id="nf-dup" inputmode="numeric" placeholder="jml posting ganda" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <input id="nf-balance" inputmode="numeric" placeholder="saldo folio" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 text-xs text-[#0F294A] focus:border-[#1D4ED8] focus:outline-none" />
+            <label class="flex items-center gap-1.5 text-xs text-slate-600"><input id="nf-policy" type="checkbox" /> Ada dasar kebijakan charge</label>
+            <button type="button" onclick="addFolio()" class="rounded-lg bg-[#1D4ED8] px-3 py-2 text-xs font-bold text-white cursor-pointer">+ Tambah Folio</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Folio Table -->
+      <div class="rounded-2xl border border-blue-200/90 bg-white overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-blue-900/20 bg-[#0F294A] text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                <th class="py-3.5 px-4">Aturan</th>
+                <th class="py-3.5 px-4">Kamar / Folio</th>
+                <th class="py-3.5 px-4">Kategori Dampak</th>
+                <th class="py-3.5 px-4 text-right">Selisih (Rp)</th>
+                <th class="py-3.5 px-4">Keputusan</th>
+                <th class="py-3.5 px-4">Catatan Auditor</th>
+                <th class="py-3.5 px-4">Waktu Keputusan</th>
+              </tr>
+            </thead>
+            <tbody id="folio-table-body" class="divide-y divide-blue-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- JSON Preview Box -->
+      <div class="rounded-2xl border border-blue-200/90 bg-white p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#0F294A]">Pratinjau Payload JSON Audit</span>
+          <span class="text-[11px] font-mono text-slate-500">Siap untuk Google Apps Script / Sheets</span>
+        </div>
+        <pre id="json-payload-preview" class="rounded-xl border border-blue-900/40 bg-[#0F294A] p-4 text-xs font-mono text-sky-200 overflow-x-auto max-h-64"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * NIGHT AUDIT COPILOT — Revenue Engine v2.4 (Simulasi)
+     * State Management & Deterministic Reconciliation Logic
+     */
+
+    const DEFAULT_CONFIG = {
+      auditDate: '2026-11-22',
+      kasFisik: 1700000,
+      kasPos: 1850000,
+      unfolioRooms: ['Kamar 104'],
+      ratePlanChips: [],
+    };
+
+    // Data simulasi awal: master tarif (editable di tab Manajemen Folio) & folio/reservasi.
+    function createDefaultData() {
+      const F = (id, room, status, ratePlan, postedRate, extra) =>
+        Object.assign({ id, room, guestRef: `PSEUDO-G${8800 + Number(id.slice(1))}`, status, ratePlan, postedRate, dupCount: 0, balance: 0, policyOK: false }, extra || {});
+      return {
+        rateMaster: { STD: 350000, DLX: 450000, SUP: 400000 },
+        folios: [
+          F('F01', 'Kamar 101', 'In-House', 'STD', 350000),
+          F('F02', 'Kamar 102', 'In-House', 'STD', 250000),
+          F('F03', 'Kamar 103', 'In-House', 'STD', 0),
+          F('F04', 'Kamar 105', 'Checked-Out', 'STD', 350000, { balance: 150000 }),
+          F('F05', 'Kamar 106', 'In-House', 'STD', 350000, { dupCount: 1 }),
+          F('F06', 'Kamar 107', 'No-Show', 'STD', 350000),
+          F('F07', 'Kamar 108', 'In-House', 'DLX', 450000),
+          F('F09', 'Kamar 109', 'In-House', 'VIP', 500000),
+        ],
+      };
+    }
+    const STORE_KEY = 'nightAuditCopilot.v1';
+
+    function createDefaultFindings() {
+      return [
+        {
+          id: 'FND-05',
+          rule: 'R6',
+          title: 'Selisih Kas Fisik vs Sistem',
+          room: 'Kasir / POS',
+          folio: 'Drawer vs POS',
+          risk: 'HIGH',
+          riskLabel: 'Risiko Tinggi',
+          score: 80,
+          diff: -150000,
+          impactType: 'shortfall',
+          polarityLabel: 'Kurang Bayar / Kebocoran',
+          summary: 'kas fisik berbeda dari kas menurut sistem',
+          narrativeSource: 'template deterministik',
+          narrative: '[R6] Kas fisik berbeda dari kas menurut sistem. Selisih Rp150.000.',
+          payload: {
+            rule_id: 'R6',
+            source: 'Front Office Drawer vs Restaurant/Bar POS',
+            physical_cash_idr: 1700000,
+            pos_cash_idr: 1850000,
+            diff_idr: -150000,
+            guardrail_passed: true,
+          },
+          decision: 'Menunggu',
+          note: '',
+          payloadOpen: false,
+        },
+      ];
+    }
+
+    const appState = {
+      activeTab: 'reconciliation',
+      config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+      findings: createDefaultFindings(),
+      allPayloadsExpanded: false,
+      closed: false,
+      closedAt: null,
+      data: createDefaultData(),
+      _saved: {},
+    };
+
+    /* -------------------- Persistence (aman bila storage diblokir) -------------------- */
+
+    function persistState() {
+      if (appState.fromLink) return; // snapshot dari tautan tidak menimpa data lokal
+      try {
+        const decisions = {};
+        appState.findings.forEach((f) => {
+          decisions[f.id] = { decision: f.decision, note: f.note, decidedAt: f.decidedAt || null };
+        });
+        localStorage.setItem(STORE_KEY, JSON.stringify({ config: appState.config, closed: appState.closed, closedAt: appState.closedAt, data: appState.data, decisions }));
+      } catch (e) { /* storage tidak tersedia */ }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        if (st.config) appState.config = Object.assign({}, appState.config, st.config);
+        appState.closed = !!st.closed;
+        appState.closedAt = st.closedAt || null;
+        if (st.data && st.data.rateMaster && Array.isArray(st.data.folios)) appState.data = st.data;
+        appState._saved = st.decisions || {};
+      } catch (e) { /* abaikan data rusak */ }
+    }
+
+    function applySavedDecisions() {
+      appState.findings.forEach((f) => {
+        const d = appState._saved[f.id];
+        if (d) {
+          f.decision = d.decision || 'Menunggu';
+          f.note = d.note || '';
+          f.decidedAt = d.decidedAt || null;
+        }
+      });
+    }
+
+    /* Mesin aturan deterministik: temuan R0–R5 dihitung dari data folio, master tarif & konfigurasi. R6 dari kas. */
+    const RULE_TITLES = {
+      R0: 'Rate Plan Tidak Dikenal', R1: 'Tarif Diposting vs Rate Plan', R2: 'Kamar In-House Tanpa Charge',
+      R3: 'Check-Out Belum Nol', R4: 'Posting Ganda', R5: 'No-Show/Batal Tetap Ditagih',
+    };
+
+    function syncConfigFindings() {
+      const prev = new Map(appState.findings.map((f) => [f.id, f]));
+      const manual = appState.findings.filter((f) => !f.auto);
+      const rm = appState.data.rateMaster;
+      const R = formatRupiah;
+      const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const out = [];
+      const add = (rule, o) => {
+        const old = prev.get(o.id);
+        const risk = o.risk;
+        const sum = o.summary.charAt(0).toUpperCase() + o.summary.slice(1);
+        out.push(Object.assign(
+          {
+            auto: true, rule, title: RULE_TITLES[rule], risk, riskLabel: risk === 'HIGH' ? 'Risiko Tinggi' : 'Risiko Sedang',
+            narrativeSource: 'template deterministik',
+            narrative: `[${rule}] ${sum}.${o.diff !== 0 ? ` Selisih ${R(Math.abs(o.diff))}.` : ''}`,
+            decision: 'Menunggu', note: '', payloadOpen: false,
+          },
+          o,
+          old ? { decision: old.decision, note: old.note, payloadOpen: old.payloadOpen, decidedAt: old.decidedAt } : {}
+        ));
+      };
+      const SHORT = 'Kurang Bayar / Kebocoran';
+      const OVER = 'Lebih Catat / Overcharge';
+
+      appState.data.folios.forEach((fo) => {
+        const posted = Number(fo.postedRate) || 0;
+        const rate = rm[fo.ratePlan];
+        const pl = (rule, diff, extra) => Object.assign(
+          { rule_id: rule, room_id: `RM-${fo.room.replace(/\D/g, '') || slug(fo.room)}`, folio_id: fo.id, guest_ref: fo.guestRef, diff_idr: diff, guardrail_passed: true },
+          extra
+        );
+        const base = (rule) => ({ id: `${rule}-${fo.id}`, room: fo.room, folio: `Folio ${fo.id}` });
+
+        if (fo.status === 'In-House') {
+          if (rate === undefined) {
+            add('R0', Object.assign(base('R0'), { risk: 'MEDIUM', score: 50, diff: 0, impactType: 'rate_check', polarityLabel: 'Perlu Cek Rate Plan',
+              summary: `rate plan '${fo.ratePlan}' tidak dikenal; cek manual`, payload: pl('R0', 0, { rate_plan_code: fo.ratePlan, master_rate_found: false }) }));
+          } else if (posted === 0) {
+            add('R2', Object.assign(base('R2'), { risk: 'HIGH', score: 90, diff: -rate, impactType: 'shortfall', polarityLabel: SHORT,
+              summary: 'kamar in-house tanpa posting charge kamar',
+              payload: pl('R2', -rate, { folio_status: 'In-House (Missing Charge)', expected_room_charge_idr: rate, posted_charge_idr: 0 }) }));
+          } else if (posted !== rate) {
+            const d = posted - rate;
+            add('R1', Object.assign(base('R1'), { risk: d < 0 ? 'HIGH' : 'MEDIUM', score: d < 0 ? 80 : 60, diff: d, impactType: d < 0 ? 'shortfall' : 'overcharge',
+              polarityLabel: d < 0 ? SHORT : OVER, summary: `tarif diposting ${R(posted)} vs rate plan ${R(rate)}`,
+              payload: pl('R1', d, { rate_plan_idr: rate, posted_rate_idr: posted }) }));
+          }
+          if (posted > 0 && Number(fo.dupCount) > 0) {
+            const d = posted * Number(fo.dupCount);
+            add('R4', Object.assign(base('R4'), { risk: 'MEDIUM', score: 60, diff: d, impactType: 'overcharge', polarityLabel: OVER,
+              summary: 'posting ganda pada timestamp sama', payload: pl('R4', d, { duplicate_charge_idr: d, duplicate_count: Number(fo.dupCount) }) }));
+          }
+        }
+        if (fo.status === 'Checked-Out' && Number(fo.balance) !== 0) {
+          const d = Number(fo.balance) || 0;
+          add('R3', Object.assign(base('R3'), { risk: 'HIGH', score: 80, diff: d, impactType: 'open_folio', polarityLabel: 'Saldo Folio Terbuka',
+            summary: 'folio check-out belum nol (saldo tagihan/settlement terbuka)', payload: pl('R3', d, { folio_status: 'Checked-Out Unsettled', balance_idr: d }) }));
+        }
+        if ((fo.status === 'No-Show' || fo.status === 'Cancelled') && posted > 0 && !fo.policyOK) {
+          add('R5', Object.assign(base('R5'), { risk: 'MEDIUM', score: 60, diff: posted, impactType: 'overcharge', polarityLabel: OVER,
+            summary: 'reservasi batal/no-show tetapi ada charge kamar tanpa dasar kebijakan',
+            payload: pl('R5', posted, { reservation_status: 'No-Show / Cancelled', billed_without_policy_idr: posted }) }));
+        }
+      });
+
+      // Kamar in-house tanpa folio (dari konfigurasi) → R2, tarif dari master (rate plan chip, default STD)
+      const covered = new Set(out.filter((f) => f.rule === 'R2').map((f) => f.room.toLowerCase()));
+      const chips = appState.config.ratePlanChips.map((l) => {
+        if (l.includes(' • ')) { const [room, plan] = l.split(' • '); return { room, plan }; }
+        if (l.startsWith('Plan ')) return { room: '', plan: l.slice(5) };
+        return { room: l, plan: '' };
+      });
+      appState.config.unfolioRooms.forEach((room) => {
+        if (covered.has(room.toLowerCase())) return;
+        const chip = chips.find((c) => c.room.toLowerCase() === room.toLowerCase() && c.plan);
+        const plan = chip && rm[chip.plan] ? chip.plan : 'STD';
+        const rate = rm[plan] || 0;
+        add('R2', { id: `AUTO-R2-${slug(room)}`, room, folio: 'Tanpa Folio', risk: 'HIGH', score: 90, diff: -rate, impactType: 'shortfall', polarityLabel: SHORT,
+          summary: `kamar in-house tanpa posting charge kamar (tarif diasumsikan ${plan})`,
+          payload: { rule_id: 'R2', room_id: `RM-${room.replace(/\D/g, '') || slug(room)}`, folio_status: 'Unlinked In-House', assumed_rate_plan: plan, expected_room_charge_idr: rate, posted_charge_idr: 0, diff_idr: -rate, guardrail_passed: true } });
+      });
+      chips.forEach((c) => {
+        if (!c.plan || rm[c.plan]) return;
+        const room = c.room || `Plan ${c.plan}`;
+        add('R0', { id: `AUTO-R0-${slug(room)}-${slug(c.plan)}`, room, folio: 'Konfigurasi', risk: 'MEDIUM', score: 50, diff: 0, impactType: 'rate_check',
+          polarityLabel: 'Perlu Cek Rate Plan', summary: `rate plan '${c.plan}' tidak dikenal; cek manual`,
+          payload: { rule_id: 'R0', room_id: room, rate_plan_code: c.plan, master_rate_found: false, diff_idr: 0, guardrail_passed: true } });
+      });
+      appState.findings = manual.concat(out).sort((x, y) => y.score - x.score);
+    }
+
+    /* -------------------- Master Tarif & Data Folio (editor) -------------------- */
+
+    const gid = (id) => document.getElementById(id);
+
+    function addRate() {
+      const code = (gid('new-rate-code').value || '').trim().toUpperCase();
+      const amt = Math.max(0, parseNumberIDR(gid('new-rate-amount').value));
+      if (!/^[A-Z0-9_-]{2,10}$/.test(code) || amt <= 0) { showToast('Isi kode (2–10 huruf/angka) dan tarif lebih dari 0.', 'warn'); return; }
+      appState.data.rateMaster[code] = amt;
+      gid('new-rate-code').value = '';
+      gid('new-rate-amount').value = '';
+      refreshAll();
+      showToast(`Rate plan ${code} disimpan.`, 'info');
+    }
+
+    function updateRate(code, v) {
+      const n = Math.max(0, parseNumberIDR(v));
+      if (n <= 0) { showToast('Tarif harus lebih dari 0.', 'warn'); renderFolioTable(); return; }
+      appState.data.rateMaster[code] = n;
+      refreshAll();
+    }
+
+    function removeRate(code) {
+      delete appState.data.rateMaster[code];
+      refreshAll();
+      showToast(`Rate plan ${code} dihapus; folio yang memakainya kini memicu R0.`, 'warn');
+    }
+
+    function addFolio() {
+      let room = (gid('nf-room').value || '').trim();
+      if (!room) { showToast('Isi nomor kamar terlebih dahulu.', 'warn'); return; }
+      if (/^\d+$/.test(room)) room = `Kamar ${room}`;
+      const ids = appState.data.folios.map((f) => Number(String(f.id).slice(1)) || 0);
+      const n = Math.max(0, ...ids) + 1;
+      appState.data.folios.push({
+        id: `F${String(n).padStart(2, '0')}`, room, guestRef: `PSEUDO-G${8800 + n}`, status: gid('nf-status').value,
+        ratePlan: (gid('nf-plan').value || 'STD').trim().toUpperCase(),
+        postedRate: Math.max(0, parseNumberIDR(gid('nf-posted').value)),
+        dupCount: Math.max(0, parseInt(gid('nf-dup').value, 10) || 0),
+        balance: parseNumberIDR(gid('nf-balance').value),
+        policyOK: gid('nf-policy').checked,
+      });
+      ['nf-room', 'nf-posted', 'nf-dup', 'nf-balance'].forEach((id) => { gid(id).value = ''; });
+      gid('nf-policy').checked = false;
+      refreshAll();
+      showToast(`Folio ${room} ditambahkan & direkonsiliasi.`, 'success');
+    }
+
+    function removeFolio(id) {
+      appState.data.folios = appState.data.folios.filter((f) => f.id !== id);
+      refreshAll();
+    }
+
+    function renderMasterData() {
+      const rb = gid('rate-master-body');
+      const fb = gid('folio-data-body');
+      if (!rb || !fb) return;
+      rb.innerHTML = Object.entries(appState.data.rateMaster).map(([code, v]) => `
+        <tr>
+          <td class="py-2 pr-2 font-mono font-bold text-[#1D4ED8]">${escapeHTML(code)}</td>
+          <td class="py-2 pr-2"><input value="${formatThousands(v)}" onchange="updateRate('${escapeHTML(code)}', this.value)" inputmode="numeric" aria-label="Tarif ${escapeHTML(code)}" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 font-mono text-xs font-semibold" /></td>
+          <td class="py-2 text-right"><button type="button" onclick="removeRate('${escapeHTML(code)}')" aria-label="Hapus ${escapeHTML(code)}" class="text-rose-600 font-bold cursor-pointer">×</button></td>
+        </tr>`).join('') || '<tr><td class="py-2 text-xs italic text-slate-500">Master tarif kosong.</td></tr>';
+      fb.innerHTML = appState.data.folios.map((f) => `
+        <tr class="hover:bg-[#F6FAFF]">
+          <td class="py-2 px-3 font-mono font-bold text-[#1D4ED8]">${escapeHTML(f.id)}</td>
+          <td class="py-2 px-3 font-semibold">${escapeHTML(f.room)}</td>
+          <td class="py-2 px-3 text-xs">${escapeHTML(f.status)}</td>
+          <td class="py-2 px-3 font-mono text-xs">${escapeHTML(f.ratePlan)}</td>
+          <td class="py-2 px-3 text-right font-mono text-xs">${formatRupiah(f.postedRate)}</td>
+          <td class="py-2 px-3 text-right font-mono text-xs">${Number(f.dupCount) || 0}</td>
+          <td class="py-2 px-3 text-right font-mono text-xs">${formatRupiah(f.balance)}</td>
+          <td class="py-2 px-3 text-xs">${f.policyOK ? 'Ya' : 'Tidak'}</td>
+          <td class="py-2 px-3 text-right"><button type="button" onclick="removeFolio('${escapeHTML(f.id)}')" aria-label="Hapus folio ${escapeHTML(f.id)}" class="text-rose-600 font-bold cursor-pointer">×</button></td>
+        </tr>`).join('') || '<tr><td colspan="9" class="py-3 px-3 text-xs italic text-slate-500">Belum ada folio.</td></tr>';
+    }
+
+    function refreshAll() {
+      syncConfigFindings();
+      syncCashRuleFinding(false);
+      recalculateAndRenderKPIs();
+      renderFindings();
+    }
+
+    function renderFinalizeState() {
+      const label = document.getElementById('btn-finalize-label');
+      if (label) label.textContent = appState.closed ? 'Buka Kembali Audit' : 'Finalisasi Audit';
+      const badge = document.getElementById('header-closed-badge');
+      if (badge) badge.style.display = appState.closed ? 'inline-flex' : 'none';
+    }
+
+    function toggleFinalizeAudit() {
+      if (appState.closed) {
+        appState.closed = false;
+        appState.closedAt = null;
+        showToast('Audit dibuka kembali; keputusan dapat diubah.', 'info');
+      } else {
+        const pending = appState.findings.filter((f) => !f.decision || f.decision === 'Menunggu');
+        const noNote = appState.findings.filter((f) => (f.decision === 'Perlu Koreksi' || f.decision === 'Eskalasi') && !(f.note || '').trim());
+        if (pending.length) { showToast(`Belum bisa finalisasi: ${pending.length} temuan masih Menunggu.`, 'warn'); return; }
+        if (noNote.length) { showToast(`Belum bisa finalisasi: ${noNote.length} temuan Perlu Koreksi/Eskalasi belum punya catatan.`, 'warn'); return; }
+        appState.closed = true;
+        appState.closedAt = new Date().toISOString();
+        showToast('Night Audit difinalisasi. Keputusan dikunci.', 'success');
+      }
+      renderFinalizeState();
+      renderFindings();
+      persistState();
+    }
+
+    /* -------------------- Currency & Formatting Helpers -------------------- */
+
+    function parseNumberIDR(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? Math.round(val) : 0;
+      if (!val) return 0;
+      // Handle negative sign if typed, strip non-digits except minus
+      const trimmed = String(val).trim();
+      const isNeg = trimmed.startsWith('-');
+      const digitsOnly = trimmed.split(',')[0].replace(/[^\d]/g, ''); // koma = desimal ID, dibuang
+      const num = digitsOnly ? parseInt(digitsOnly, 10) : 0;
+      return isNeg ? -num : num;
+    }
+
+    function formatThousands(num) {
+      const n = Math.round(Number(num) || 0);
+      const sign = n < 0 ? '-' : '';
+      return sign + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function formatRupiah(num, showPlus = false) {
+      const n = Math.round(Number(num) || 0);
+      if (n === 0) return 'Rp0';
+      if (n < 0) return `-Rp${formatThousands(Math.abs(n))}`;
+      return `${showPlus ? '+' : ''}Rp${formatThousands(n)}`;
+    }
+
+    function formatDateDDMMYYYY(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '-';
+      const [y, m, d] = isoStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colorMap = {
+        info: 'border-blue-300 bg-[#0F294A] text-sky-100',
+        success: 'border-teal-400/60 bg-[#0F294A] text-teal-200',
+        warn: 'border-amber-400/60 bg-[#0F294A] text-amber-200',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium shadow-xl transition-all duration-200 ${colorMap[type] || colorMap.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    /* -------------------- Currency Input Handlers -------------------- */
+
+    function handleCurrencyFocus(input) {
+      const key = input.id === 'cfg-kas-fisik' ? 'kasFisik' : 'kasPos';
+      input.value = String(appState.config[key]);
+      input.select();
+    }
+
+    function handleCurrencyLiveInput(input, key) {
+      const raw = parseNumberIDR(input.value);
+      appState.config[key] = Math.max(0, raw);
+      syncCashRuleFinding(false);
+      recalculateAndRenderKPIs();
+      renderFindings();
+    }
+
+    function handleCurrencyBlur(input, key) {
+      const raw = Math.max(0, parseNumberIDR(input.value));
+      appState.config[key] = raw;
+      input.value = formatThousands(raw);
+      syncCashRuleFinding(false);
+      recalculateAndRenderKPIs();
+      renderFindings();
+    }
+
+    /* -------------------- Configuration & Chip Handlers -------------------- */
+
+    function updateAuditDate(isoValue) {
+      appState.config.auditDate = isoValue || '2026-11-22';
+      const formatted = formatDateDDMMYYYY(appState.config.auditDate);
+      document.getElementById('header-audit-badge').querySelector('span').textContent = `Audit ${formatted}`;
+      document.getElementById('pill-audit-date').textContent = `Malam audit ${formatted}`;
+      document.getElementById('cfg-date-preview').textContent = `Format tampilan: ${formatted}`;
+      const dashDate = document.getElementById('dash-date-label');
+      if (dashDate) dashDate.textContent = formatted;
+    }
+
+    function addUnfolioRoom() {
+      const input = document.getElementById('input-unfolio-room');
+      let val = (input.value || '').trim();
+      if (!val) {
+        showToast('Masukkan nomor atau nama kamar terlebih dahulu.', 'warn');
+        return;
+      }
+      if (!/^kamar\s+/i.test(val) && /^\d+$/.test(val)) {
+        val = `Kamar ${val}`;
+      }
+      if (!appState.config.unfolioRooms.some((r) => r.toLowerCase() === val.toLowerCase())) {
+        appState.config.unfolioRooms.push(val);
+        renderChips();
+        refreshAll();
+        showToast(`${val} ditambahkan ke daftar kamar in-house tanpa folio.`, 'info');
+      } else {
+        showToast(`${val} sudah ada dalam daftar.`, 'warn');
+      }
+      input.value = '';
+      input.focus();
+    }
+
+    function removeUnfolioRoom(index) {
+      const removed = appState.config.unfolioRooms[index];
+      appState.config.unfolioRooms.splice(index, 1);
+      renderChips();
+      refreshAll();
+      if (removed) showToast(`${removed} dihapus.`, 'info');
+    }
+
+    function addRatePlanChip() {
+      const roomInput = document.getElementById('input-rateplan-room');
+      const planInput = document.getElementById('input-rateplan-code');
+      let room = (roomInput.value || '').trim();
+      const plan = (planInput.value || '').trim().toUpperCase();
+
+      if (!room && !plan) {
+        showToast('Isi nomor kamar atau kode rate plan terlebih dahulu.', 'warn');
+        return;
+      }
+      if (room && !/^kamar\s+/i.test(room) && /^\d+$/.test(room)) {
+        room = `Kamar ${room}`;
+      }
+      const label = room && plan ? `${room} • ${plan}` : room || `Plan ${plan}`;
+      if (!appState.config.ratePlanChips.includes(label)) {
+        appState.config.ratePlanChips.push(label);
+        renderChips();
+        refreshAll();
+        showToast(`Chip "${label}" ditambahkan.`, 'info');
+      }
+      roomInput.value = '';
+      planInput.value = '';
+      roomInput.focus();
+    }
+
+    function removeRatePlanChip(index) {
+      const removed = appState.config.ratePlanChips[index];
+      appState.config.ratePlanChips.splice(index, 1);
+      renderChips();
+      refreshAll();
+      if (removed) showToast(`Chip "${removed}" dihapus.`, 'info');
+    }
+
+    function renderChips() {
+      const roomsWrap = document.getElementById('unfolio-rooms-chips');
+      const plansWrap = document.getElementById('rateplan-chips');
+
+      if (appState.config.unfolioRooms.length === 0) {
+        roomsWrap.innerHTML = `<span class="text-[11px] text-slate-500 italic">Belum ada kamar tambahan (folio In-House diperiksa otomatis).</span>`;
+      } else {
+        roomsWrap.innerHTML = appState.config.unfolioRooms
+          .map(
+            (room, idx) => `
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#E0EEFF] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]">
+              <span>${escapeHTML(room)}</span>
+              <button
+                type="button"
+                onclick="removeUnfolioRoom(${idx})"
+                aria-label="Hapus ${escapeHTML(room)}"
+                class="text-[#1D4ED8]/75 hover:text-[#0F294A] font-bold leading-none cursor-pointer ml-0.5"
+              >×</button>
+            </span>`
+          )
+          .join('');
+      }
+
+      if (appState.config.ratePlanChips.length === 0) {
+        plansWrap.innerHTML = `<span class="text-[11px] text-slate-500 italic">Opsional: tambahkan kombinasi kamar &amp; rate plan untuk pengecekan.</span>`;
+      } else {
+        plansWrap.innerHTML = appState.config.ratePlanChips
+          .map(
+            (item, idx) => `
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-100/90 px-2.5 py-1 text-xs font-mono font-semibold text-[#0F294A]">
+              <span>${escapeHTML(item)}</span>
+              <button
+                type="button"
+                onclick="removeRatePlanChip(${idx})"
+                aria-label="Hapus ${escapeHTML(item)}"
+                class="text-[#1D4ED8] hover:text-rose-600 font-bold leading-none cursor-pointer ml-0.5"
+              >×</button>
+            </span>`
+          )
+          .join('');
+      }
+    }
+
+    /* -------------------- Cash & Audit Calculation Engine -------------------- */
+
+    function getCashDifference() {
+      return Math.round(appState.config.kasFisik - appState.config.kasPos);
+    }
+
+    function syncCashRuleFinding(showNotify = false) {
+      const cashDiff = getCashDifference();
+      const r6 = appState.findings.find((f) => f.rule === 'R6');
+      if (r6) {
+        r6.diff = cashDiff;
+        r6.impactType = cashDiff < 0 ? 'shortfall' : cashDiff > 0 ? 'cash_over' : 'ok';
+        r6.polarityLabel =
+          cashDiff < 0
+            ? 'Kurang Bayar / Kebocoran'
+            : cashDiff > 0
+            ? 'Kelebihan Kas / Overcash'
+            : 'Kas Sesuai POS';
+        r6.risk = Math.abs(cashDiff) >= 100000 ? 'HIGH' : Math.abs(cashDiff) > 0 ? 'MEDIUM' : 'LOW';
+        r6.riskLabel = r6.risk === 'HIGH' ? 'Risiko Tinggi' : r6.risk === 'MEDIUM' ? 'Risiko Sedang' : 'Risiko Rendah';
+        r6.score = cashDiff !== 0 ? 80 : 20;
+        r6.summary =
+          cashDiff === 0
+            ? 'kas fisik laci sama dengan kas POS restaurant/bar'
+            : `kas fisik (Rp${formatThousands(appState.config.kasFisik)}) vs POS (Rp${formatThousands(appState.config.kasPos)})`;
+        r6.narrative =
+          cashDiff === 0
+            ? '[R6] Kas fisik laci sesuai dengan kas POS Restaurant/Bar. Selisih Rp0.'
+            : `[R6] Kas fisik berbeda dari kas menurut sistem. Selisih ${formatRupiah(Math.abs(cashDiff))}.`;
+        r6.payload.physical_cash_idr = appState.config.kasFisik;
+        r6.payload.pos_cash_idr = appState.config.kasPos;
+        r6.payload.diff_idr = cashDiff;
+      }
+      if (showNotify) {
+        showToast('Konfigurasi malam audit disimpan & selisih kas diperbarui.', 'success');
+      }
+    }
+
+    function computeAuditMetrics() {
+      const cashDiff = getCashDifference();
+      let shortfallTotal = 0; // Negative diffs (undercharge / missing charge / cash shortage)
+      let overchargeTotal = 0; // Positive R4/R5 (duplicate posting / unapproved no-show charge)
+      let openFolioTotal = 0; // Positive R3 (check-out balance not zero)
+      let absTotal = 0;
+      let netTotal = 0;
+      let decidedCount = 0;
+
+      const decisionCounts = {
+        Menunggu: 0,
+        Setujui: 0,
+        'Perlu Koreksi': 0,
+        Eskalasi: 0,
+      };
+
+      const ruleAbsMap = {
+        R0: 0,
+        R1: 0,
+        R2: 0,
+        R3: 0,
+        R4: 0,
+        R5: 0,
+        R6: 0,
+      };
+
+      appState.findings.forEach((f) => {
+        const d = Number(f.diff) || 0;
+        const absD = Math.abs(d);
+        absTotal += absD;
+        if (f.impactType !== 'open_folio') netTotal += d; // saldo folio = piutang, bukan selisih pendapatan
+
+        if (Object.prototype.hasOwnProperty.call(ruleAbsMap, f.rule)) {
+          ruleAbsMap[f.rule] += absD;
+        }
+
+        if (f.impactType === 'shortfall' || d < 0) {
+          shortfallTotal += absD;
+        } else if (f.impactType === 'overcharge') {
+          overchargeTotal += Math.max(0, d);
+        } else if (f.impactType === 'open_folio') {
+          openFolioTotal += Math.max(0, d);
+        }
+
+        if (f.decision && f.decision !== 'Menunggu') {
+          decidedCount += 1;
+        }
+        decisionCounts[f.decision || 'Menunggu'] = (decisionCounts[f.decision || 'Menunggu'] || 0) + 1;
+      });
+
+      return {
+        totalFindings: appState.findings.length,
+        shortfallTotal,
+        overchargeTotal,
+        openFolioTotal,
+        absTotal,
+        netTotal,
+        cashDiff,
+        decidedCount,
+        decisionCounts,
+        ruleAbsMap,
+      };
+    }
+
+    function recalculateAndRenderKPIs() {
+      const m = computeAuditMetrics();
+
+      // Header badges
+      document.getElementById('header-decided-count').textContent = String(m.decidedCount);
+      document.getElementById('header-total-count').textContent = String(m.totalFindings);
+
+      // KPI 1: Total Temuan
+      document.getElementById('kpi-total-findings').textContent = String(m.totalFindings);
+      const nonZeroCount = appState.findings.filter((f) => Number(f.diff) !== 0).length;
+      const rateCheckCount = appState.findings.filter((f) => f.impactType === 'rate_check').length;
+      const okCount = appState.findings.filter((f) => f.impactType === 'ok').length;
+      document.getElementById('kpi-findings-sub').textContent =
+        `Aturan R0–R6 aktif • ${nonZeroCount} selisih, ${rateCheckCount} cek rate plan${okCount ? `, ${okCount} sesuai` : ''}`;
+
+      // KPI 2: Kebocoran Kas & Tarif (Shortfall)
+      document.getElementById('kpi-shortfall-total').textContent = formatRupiah(m.shortfallTotal);
+      const isShort = (f) => f.impactType === 'shortfall' || Number(f.diff) < 0;
+      const mix = (list) => {
+        const c = {};
+        list.forEach((f) => { c[f.rule] = (c[f.rule] || 0) + 1; });
+        return Object.entries(c).map(([r, n]) => (n > 1 ? `${r}×${n}` : r)).join(' + ') || '—';
+      };
+      const detail = (list) => list.map((f) => `${f.rule} ${f.room} (${formatRupiah(Math.abs(f.diff))})`).join(', ') || 'tidak ada temuan';
+      const setText = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      const shortList = appState.findings.filter(isShort);
+      const overList = appState.findings.filter((f) => f.impactType === 'overcharge');
+      const folioList = appState.findings.filter((f) => f.impactType === 'open_folio');
+      const otherList = appState.findings.filter((f) => f.impactType === 'rate_check' || f.impactType === 'cash_over');
+      setText('kpi-shortfall-sub', `Shortfall (${mix(shortList)}): ${formatRupiah(m.shortfallTotal)}`);
+      setText('math-formula-note', `Shortfall ${formatRupiah(m.shortfallTotal)} (${mix(shortList)}) • Overcharge ${formatRupiah(m.overchargeTotal)} (${mix(overList)}) • Folio Belum Nol ${formatRupiah(m.openFolioTotal)} (${mix(folioList)}) • Net tidak memasukkan saldo folio (piutang)`);
+      setText('dash-shortfall-note', `Terdiri atas ${detail(shortList)}.`);
+      setText('dash-overcharge-note', `Terdiri atas ${detail(overList)}.`);
+      setText('dash-abs-note', `Net tidak memasukkan saldo folio terbuka. Total absolut juga mencakup ${detail(folioList.concat(otherList))}.`);
+
+      // KPI 3: Selisih Kas (Drawer vs POS)
+      const cashEl = document.getElementById('kpi-cash-diff');
+      cashEl.textContent = formatRupiah(m.cashDiff);
+      cashEl.className = `text-2xl sm:text-3xl font-extrabold font-mono ${
+        m.cashDiff < 0 ? 'text-rose-600' : m.cashDiff > 0 ? 'text-amber-700' : 'text-teal-700'
+      }`;
+      document.getElementById('kpi-cash-sub').textContent =
+        `Laci Rp${formatThousands(appState.config.kasFisik)} vs POS Rp${formatThousands(appState.config.kasPos)} (R6)`;
+
+      // KPI 4: Keputusan Auditor
+      document.getElementById('kpi-decided-num').textContent = String(m.decidedCount);
+      document.getElementById('kpi-decided-den').textContent = String(m.totalFindings);
+      const pct = m.totalFindings > 0 ? Math.round((m.decidedCount / m.totalFindings) * 100) : 0;
+      document.getElementById('kpi-decided-bar').style.width = `${pct}%`;
+
+      // Breakdown Strip
+      document.getElementById('breakdown-shortfall').textContent = formatRupiah(m.shortfallTotal);
+      document.getElementById('breakdown-overcharge').textContent = formatRupiah(m.overchargeTotal, true);
+      document.getElementById('breakdown-openfolio').textContent = formatRupiah(m.openFolioTotal, true);
+      document.getElementById('breakdown-abs').textContent = formatRupiah(m.absTotal);
+
+      const netEl = document.getElementById('breakdown-net');
+      netEl.textContent = formatRupiah(m.netTotal);
+      netEl.className = m.netTotal < 0 ? 'text-rose-600' : m.netTotal > 0 ? 'text-amber-700' : 'text-teal-700';
+
+      // Dashboard Tab Metrics
+      const dashShortfall = document.getElementById('dash-shortfall');
+      if (dashShortfall) {
+        dashShortfall.textContent = formatRupiah(m.shortfallTotal);
+        document.getElementById('dash-overcharge').textContent = formatRupiah(m.overchargeTotal, true);
+        document.getElementById('dash-abs').textContent = formatRupiah(m.absTotal);
+        const dashNet = document.getElementById('dash-net');
+        dashNet.textContent = formatRupiah(m.netTotal);
+        dashNet.className = `text-lg ${
+          m.netTotal < 0 ? 'text-rose-600' : m.netTotal > 0 ? 'text-amber-700' : 'text-teal-700'
+        }`;
+        renderDashboardCharts(m);
+      }
+
+      // Folio Tab Metrics
+      if (appState.activeTab === 'folios') {
+        renderFolioTable();
+      }
+      persistState();
+    }
+
+    function saveConfiguration() {
+      const fisikInput = document.getElementById('cfg-kas-fisik');
+      const posInput = document.getElementById('cfg-kas-pos');
+      appState.config.kasFisik = Math.max(0, parseNumberIDR(fisikInput.value));
+      appState.config.kasPos = Math.max(0, parseNumberIDR(posInput.value));
+      fisikInput.value = formatThousands(appState.config.kasFisik);
+      posInput.value = formatThousands(appState.config.kasPos);
+
+      syncCashRuleFinding(true);
+      recalculateAndRenderKPIs();
+      renderFindings();
+    }
+
+    function executeNightAudit(notify = true) {
+      const fisikInput = document.getElementById('cfg-kas-fisik');
+      const posInput = document.getElementById('cfg-kas-pos');
+      if (document.activeElement !== fisikInput) {
+        appState.config.kasFisik = Math.max(0, parseNumberIDR(fisikInput.value));
+        fisikInput.value = formatThousands(appState.config.kasFisik);
+      }
+      if (document.activeElement !== posInput) {
+        appState.config.kasPos = Math.max(0, parseNumberIDR(posInput.value));
+        posInput.value = formatThousands(appState.config.kasPos);
+      }
+
+      syncConfigFindings();
+      syncCashRuleFinding(false);
+
+      // Sort findings by risk score descending
+      appState.findings.sort((a, b) => b.score - a.score);
+      recalculateAndRenderKPIs();
+      renderFindings();
+      if (notify) {
+        showToast(
+          `Night Audit selesai dijalankan (${formatDateDDMMYYYY(appState.config.auditDate)}) • ${appState.findings.length} temuan R0–R6 aktif.`,
+          'success'
+        );
+      }
+    }
+
+    function runQuickAudit() {
+      executeNightAudit(false);
+      switchTab('reconciliation');
+      showToast('Audit Cepat dijalankan: temuan diurutkan berdasarkan skor risiko tertinggi.', 'info');
+    }
+
+    function resetSimulationData() {
+      appState.config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+      appState.findings = createDefaultFindings();
+      appState.allPayloadsExpanded = false;
+      appState.closed = false;
+      appState.closedAt = null;
+      appState._saved = {};
+      appState.data = createDefaultData();
+      try { localStorage.removeItem(STORE_KEY); } catch (e) { /* abaikan */ }
+
+      document.getElementById('cfg-audit-date').value = appState.config.auditDate;
+      document.getElementById('cfg-kas-fisik').value = formatThousands(appState.config.kasFisik);
+      document.getElementById('cfg-kas-pos').value = formatThousands(appState.config.kasPos);
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-rule').value = 'ALL';
+      document.getElementById('filter-risk').value = 'ALL';
+      document.getElementById('filter-decision').value = 'ALL';
+      document.getElementById('toggle-all-payloads-label').textContent = 'Buka Semua Payload';
+
+      updateAuditDate(appState.config.auditDate);
+      renderChips();
+      syncConfigFindings();
+      syncCashRuleFinding(false);
+      renderFinalizeState();
+      recalculateAndRenderKPIs();
+      renderFindings();
+      showToast('Seluruh data simulasi & keputusan auditor direset ke kondisi awal.', 'info');
+    }
+
+    /* -------------------- Findings Rendering & Decision Controls -------------------- */
+
+    function getPolarityBadgeClass(impactType) {
+      switch (impactType) {
+        case 'shortfall':
+          return 'border-rose-200 bg-rose-50 text-rose-700';
+        case 'overcharge':
+          return 'border-amber-200 bg-amber-50 text-amber-800';
+        case 'open_folio':
+          return 'border-blue-200 bg-[#E0EEFF] text-[#1D4ED8]';
+        case 'cash_over':
+          return 'border-amber-200 bg-amber-50 text-amber-800';
+        case 'ok':
+          return 'border-teal-200 bg-teal-50 text-teal-800';
+        default:
+          return 'border-slate-200 bg-slate-100 text-slate-700';
+      }
+    }
+
+    function getRiskBadgeClass(risk) {
+      if (risk === 'HIGH') return 'border-rose-200 bg-rose-50 text-rose-700';
+      if (risk === 'MEDIUM') return 'border-amber-200 bg-amber-50 text-amber-800';
+      return 'border-teal-200 bg-teal-50 text-teal-800';
+    }
+
+    function getDiffTextClass(diff) {
+      if (diff < 0) return 'text-rose-600';
+      if (diff > 0) return 'text-amber-700';
+      return 'text-slate-600';
+    }
+
+    function setFindingDecision(findingId, decision) {
+      const f = appState.findings.find((item) => item.id === findingId);
+      if (!f) return;
+      // Clicking the already selected decision toggles back to 'Menunggu'
+      if (appState.closed) {
+        showToast('Audit sudah difinalisasi. Buka kembali untuk mengubah keputusan.', 'warn');
+        return;
+      }
+      f.decision = f.decision === decision ? 'Menunggu' : decision;
+      f.decidedAt = f.decision === 'Menunggu' ? null : new Date().toISOString();
+      recalculateAndRenderKPIs();
+      renderFindings();
+      showToast(`${f.rule} (${f.room}): Keputusan → ${f.decision}`, 'success');
+    }
+
+    function updateFindingNote(findingId, noteText) {
+      const f = appState.findings.find((item) => item.id === findingId);
+      if (!f) return;
+      f.note = noteText;
+      persistState();
+      if (appState.activeTab === 'folios') {
+        renderFolioTable();
+      }
+    }
+
+    function toggleSinglePayload(findingId) {
+      const f = appState.findings.find((item) => item.id === findingId);
+      if (!f) return;
+      f.payloadOpen = !f.payloadOpen;
+      renderFindings();
+    }
+
+    function toggleAllPayloads() {
+      appState.allPayloadsExpanded = !appState.allPayloadsExpanded;
+      appState.findings.forEach((f) => {
+        f.payloadOpen = appState.allPayloadsExpanded;
+      });
+      document.getElementById('toggle-all-payloads-label').textContent = appState.allPayloadsExpanded
+        ? 'Tutup Semua Payload'
+        : 'Buka Semua Payload';
+      renderFindings();
+    }
+
+    function renderFindings() {
+      const listEl = document.getElementById('findings-list');
+      const query = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+      const ruleFilter = document.getElementById('filter-rule').value;
+      const riskFilter = document.getElementById('filter-risk').value;
+      const decisionFilter = document.getElementById('filter-decision').value;
+
+      const filtered = appState.findings.filter((f) => {
+        if (ruleFilter !== 'ALL' && f.rule !== ruleFilter) return false;
+        if (riskFilter !== 'ALL' && f.risk !== riskFilter) return false;
+        if (decisionFilter !== 'ALL' && (f.decision || 'Menunggu') !== decisionFilter) return false;
+        if (query) {
+          const hay = `${f.rule} ${f.title} ${f.room} ${f.folio} ${f.summary} ${f.narrative} ${f.note}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-2xl border border-blue-200 bg-white p-8 text-center shadow-2xs">
+            <p class="text-sm font-semibold text-[#0F294A]">Tidak ada temuan yang cocok dengan filter saat ini.</p>
+            <p class="mt-1 text-xs text-slate-500">Coba ubah kata kunci pencarian atau pilih "Semua Aturan / Risiko / Keputusan".</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((f) => {
+          const diffStr = formatRupiah(f.diff);
+          const showNoteBox = f.decision && f.decision !== 'Menunggu';
+          const decisionBtnStyle = (btnName) => {
+            const active = f.decision === btnName;
+            if (!active) {
+              return 'border-blue-200 bg-[#F6FAFF] text-[#0F294A] hover:bg-[#E0EEFF]';
+            }
+            if (btnName === 'Setujui') {
+              return 'border-teal-600 bg-teal-600 text-white shadow-2xs';
+            }
+            if (btnName === 'Perlu Koreksi') {
+              return 'border-amber-600 bg-amber-500 text-white shadow-2xs';
+            }
+            return 'border-rose-600 bg-rose-600 text-white shadow-2xs';
+          };
+
+          const decisionStatusColor =
+            f.decision === 'Setujui'
+              ? 'text-teal-700'
+              : f.decision === 'Perlu Koreksi'
+              ? 'text-amber-700'
+              : f.decision === 'Eskalasi'
+              ? 'text-rose-600'
+              : 'text-[#0F294A]';
+
+          return `
+            <article class="rounded-2xl border border-blue-200/90 bg-white p-5 sm:p-6 shadow-xs transition hover:border-blue-300">
+              <!-- Card Top Header -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-blue-100">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center justify-center rounded-lg border border-blue-200 bg-[#E0EEFF] px-2.5 py-1 font-mono text-xs font-bold text-[#1D4ED8]">
+                    ${escapeHTML(f.rule)}
+                  </span>
+                  <h3 class="text-base sm:text-lg font-bold text-[#0F294A]">
+                    ${escapeHTML(f.title)}
+                  </h3>
+                  <span class="rounded-md border border-blue-200 bg-[#F6FAFF] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#0F294A]">
+                    ${escapeHTML(f.room)}
+                  </span>
+                  ${
+                    f.folio && f.folio !== 'Tanpa Folio'
+                      ? `<span class="text-xs font-mono text-slate-500">${escapeHTML(f.folio)}</span>`
+                      : ''
+                  }
+                  <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getPolarityBadgeClass(f.impactType)}">
+                    ${escapeHTML(f.polarityLabel)}
+                  </span>
+                </div>
+
+                <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${getRiskBadgeClass(f.risk)}">
+                  ${escapeHTML(f.riskLabel)}
+                </span>
+              </div>
+
+              <!-- Card Middle: Diff Box + Summary & Risk Score Bar -->
+              <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="sm:w-44 shrink-0 rounded-xl border border-blue-200/80 bg-[#F6FAFF] px-4 py-3 text-center sm:text-left">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">SELISIH</div>
+                  <div class="mt-0.5 font-mono text-xl sm:text-2xl font-extrabold ${getDiffTextClass(f.diff)}">
+                    ${escapeHTML(diffStr)}
+                  </div>
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm sm:text-base font-medium text-[#0F294A]">
+                    ${escapeHTML(f.summary)}
+                  </p>
+                  <div class="mt-2.5 flex items-center gap-3">
+                    <span class="text-xs font-mono font-semibold text-slate-500 shrink-0">
+                      Skor ${f.score}/100
+                    </span>
+                    <div class="h-2 flex-1 max-w-xs rounded-full bg-blue-100 overflow-hidden">
+                      <div
+                        class="h-full rounded-full ${
+                          f.score >= 80 ? 'bg-rose-500' : f.score >= 55 ? 'bg-amber-500' : 'bg-[#2563EB]'
+                        }"
+                        style="width: ${Math.min(100, Math.max(0, f.score))}%"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Narasi Temuan Box -->
+              <div class="mt-4 rounded-xl border border-blue-200/80 bg-[#F6FAFF] p-4">
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <svg class="h-4 w-4 text-[#1D4ED8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" />
+                  </svg>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-[#0F294A]">NARASI TEMUAN</span>
+                  <span class="rounded-md border border-blue-200 bg-[#E0EEFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#1D4ED8]">
+                    ${escapeHTML(f.narrativeSource)}
+                  </span>
+                </div>
+                <p class="text-sm text-[#0F294A] leading-relaxed">
+                  ${escapeHTML(f.narrative)}
+                </p>
+              </div>
+
+              <!-- Collapsible Payload LLM (terpseudonim) -->
+              <div class="mt-3">
+                <button
+                  type="button"
+                  onclick="toggleSinglePayload('${f.id}')"
+                  class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#1D4ED8] transition cursor-pointer"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <span>Payload LLM (terpseudonim)</span>
+                  <svg
+                    class="h-3.5 w-3.5 transition-transform ${f.payloadOpen ? 'rotate-180' : ''}"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                ${
+                  f.payloadOpen
+                    ? `<pre class="mt-2 rounded-xl border border-blue-900/40 bg-[#0F294A] p-3.5 text-xs font-mono text-sky-200 overflow-x-auto">${escapeHTML(
+                        JSON.stringify(f.payload, null, 2)
+                      )}</pre>`
+                    : ''
+                }
+              </div>
+
+              <!-- Decision Buttons Bar -->
+              <div class="mt-4 pt-4 border-t border-blue-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs text-slate-600 mr-1">
+                    Keputusan: <strong class="font-semibold ${decisionStatusColor}">${escapeHTML(f.decision)}</strong>
+                  </span>
+
+                  <button
+                    type="button"
+                    onclick="setFindingDecision('${f.id}', 'Setujui')"
+                    class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${decisionBtnStyle('Setujui')}"
+                  >
+                    Setujui
+                  </button>
+
+                  <button
+                    type="button"
+                    onclick="setFindingDecision('${f.id}', 'Perlu Koreksi')"
+                    class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${decisionBtnStyle('Perlu Koreksi')}"
+                  >
+                    Perlu Koreksi
+                  </button>
+
+                  <button
+                    type="button"
+                    onclick="setFindingDecision('${f.id}', 'Eskalasi')"
+                    class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${decisionBtnStyle('Eskalasi')}"
+                  >
+                    Eskalasi
+                  </button>
+                </div>
+              </div>
+
+              <!-- Optional Quick Note Input when a Decision is Chosen -->
+              ${
+                showNoteBox
+                  ? `<div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 bg-[#F6FAFF] border border-blue-200 rounded-xl p-3">
+                      <label for="note-${f.id}" class="text-xs font-semibold text-[#0F294A] shrink-0">
+                        Catatan / Alasan (${escapeHTML(f.decision)}):
+                      </label>
+                      <input
+                        id="note-${f.id}"
+                        type="text"
+                        value="${escapeHTML(f.note)}"
+                        placeholder="Tambahkan catatan tindak lanjut / jurnal koreksi (opsional)..."
+                        oninput="updateFindingNote('${f.id}', this.value)"
+                        ${appState.closed ? 'disabled' : ''}
+                        class="flex-1 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs text-[#0F294A] placeholder-slate-400 focus:border-[#1D4ED8] focus:outline-none"
+                      />
+                    </div>`
+                  : ''
+              }
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    /* -------------------- Tab Switching & SVG Charts -------------------- */
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-tab') === tabName;
+        btn.className = isCurrent
+          ? 'tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer bg-[#2563EB] text-white shadow-sm shadow-blue-950/60 border border-blue-400/30'
+          : 'tab-btn inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition cursor-pointer text-blue-100 hover:bg-[#163A66] hover:text-white border border-transparent hover:border-blue-700/70';
+      });
+
+      document.getElementById('view-reconciliation').classList.toggle('hidden', tabName !== 'reconciliation');
+      document.getElementById('view-dashboard').classList.toggle('hidden', tabName !== 'dashboard');
+      document.getElementById('view-folios').classList.toggle('hidden', tabName !== 'folios');
+
+      if (tabName === 'dashboard') {
+        recalculateAndRenderKPIs();
+      } else if (tabName === 'folios') {
+        renderFolioTable();
+      }
+    }
+
+    function renderDashboardCharts(metrics) {
+      const ruleWrap = document.getElementById('svg-rule-chart-wrap');
+      const catWrap = document.getElementById('svg-category-chart-wrap');
+      const decWrap = document.getElementById('dash-decision-summary');
+      if (!ruleWrap || !catWrap) return;
+
+      const ruleLabels = {
+        R2: 'R2 In-House Tanpa Charge',
+        R4: 'R4 Posting Ganda',
+        R5: 'R5 No-Show / Batal',
+        R6: 'R6 Selisih Kas Laci vs POS',
+        R3: 'R3 Check-Out Belum Nol',
+        R1: 'R1 Tarif vs Rate Plan',
+        R0: 'R0 Rate Plan Tidak Dikenal',
+      };
+
+      const ruleEntries = Object.keys(ruleLabels).map((code) => ({
+        code,
+        label: ruleLabels[code],
+        value: metrics.ruleAbsMap[code] || 0,
+      }));
+      const maxRuleVal = Math.max(1, ...ruleEntries.map((e) => e.value));
+
+      const chartW = 560;
+      const rowH = 38;
+      const chartH = ruleEntries.length * rowH + 16;
+
+      ruleWrap.innerHTML = `
+        <svg viewBox="0 0 ${chartW} ${chartH}" class="w-full h-auto" role="img" aria-label="Grafik dampak selisih absolut per aturan">
+          ${ruleEntries
+            .map((item, idx) => {
+              const y = idx * rowH + 8;
+              const barAreaX = 195;
+              const barMaxW = 250;
+              const w = Math.max(2, Math.round((item.value / maxRuleVal) * barMaxW));
+              const barColor =
+                item.code === 'R2' || item.code === 'R1' || item.code === 'R6'
+                  ? '#e11d48'
+                  : item.code === 'R4' || item.code === 'R5'
+                  ? '#d97706'
+                  : item.code === 'R3'
+                  ? '#2563eb'
+                  : '#648ec2';
+              return `
+                <text x="0" y="${y + 16}" fill="#1e3a5f" font-size="11.5" font-weight="500" font-family="Inter, sans-serif">${escapeHTML(item.label)}</text>
+                <rect x="${barAreaX}" y="${y + 4}" width="${barMaxW}" height="18" rx="5" fill="#E6EFFA" />
+                <rect x="${barAreaX}" y="${y + 4}" width="${w}" height="18" rx="5" fill="${barColor}" />
+                <text x="${barAreaX + barMaxW + 10}" y="${y + 17}" fill="#0F294A" font-size="11.5" font-weight="700" font-family="JetBrains Mono, monospace">
+                  ${escapeHTML(formatRupiah(item.value))}
+                </text>
+              `;
+            })
+            .join('')}
+        </svg>
+      `;
+
+      const catItems = [
+        {
+          label: 'Shortfall (Kebocoran Kas/Tarif)',
+          val: metrics.shortfallTotal,
+          color: '#e11d48',
+        },
+        {
+          label: 'Overcharge / Double Post (R4–R5)',
+          val: metrics.overchargeTotal,
+          color: '#d97706',
+        },
+        {
+          label: 'Folio Check-Out Belum Nol (R3)',
+          val: metrics.openFolioTotal,
+          color: '#2563eb',
+        },
+        {
+          label: 'Total Dampak Absolut (|Selisih|)',
+          val: metrics.absTotal,
+          color: '#0F294A',
+        },
+      ];
+      const maxCatVal = Math.max(1, ...catItems.map((c) => c.val));
+      const catH = catItems.length * 56 + 16;
+
+      catWrap.innerHTML = `
+        <svg viewBox="0 0 ${chartW} ${catH}" class="w-full h-auto" role="img" aria-label="Grafik komposisi kategori selisih">
+          ${catItems
+            .map((c, idx) => {
+              const y = idx * 56 + 10;
+              const barX = 225;
+              const barMaxW = 215;
+              const w = Math.max(2, Math.round((c.val / maxCatVal) * barMaxW));
+              return `
+                <text x="0" y="${y + 18}" fill="#0F294A" font-size="12" font-weight="500" font-family="Inter, sans-serif">${escapeHTML(c.label)}</text>
+                <rect x="${barX}" y="${y + 4}" width="${barMaxW}" height="22" rx="6" fill="#E6EFFA" />
+                <rect x="${barX}" y="${y + 4}" width="${w}" height="22" rx="6" fill="${c.color}" />
+                <text x="${barX + barMaxW + 10}" y="${y + 19}" fill="#0F294A" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+                  ${escapeHTML(formatRupiah(c.val))}
+                </text>
+              `;
+            })
+            .join('')}
+        </svg>
+      `;
+
+      if (decWrap) {
+        const statuses = ['Menunggu', 'Setujui', 'Perlu Koreksi', 'Eskalasi'];
+        decWrap.innerHTML = statuses
+          .map(
+            (st) => `
+            <div class="rounded-xl border border-blue-200/80 bg-[#F6FAFF] p-3.5">
+              <div class="text-xs text-slate-600">${escapeHTML(st)}</div>
+              <div class="mt-1 text-xl font-extrabold font-mono text-[#0F294A]">${metrics.decisionCounts[st] || 0}</div>
+            </div>`
+          )
+          .join('');
+      }
+    }
+
+    /* -------------------- Folio Management & Export Helpers -------------------- */
+
+    function buildExportPayload() {
+      const metrics = computeAuditMetrics();
+      return {
+        engine: 'NIGHT AUDIT COPILOT — Revenue Engine v2.4 (Simulasi)',
+        audit_date: appState.config.auditDate,
+        audit_date_formatted: formatDateDDMMYYYY(appState.config.auditDate),
+        cash_config: {
+          kas_fisik_laci_idr: appState.config.kasFisik,
+          kas_pos_restoran_bar_idr: appState.config.kasPos,
+          selisih_kas_idr: metrics.cashDiff,
+        },
+        unfolio_rooms: appState.config.unfolioRooms,
+        rate_plan_checks: appState.config.ratePlanChips,
+        summary_metrics: {
+          total_findings: metrics.totalFindings,
+          decided_count: metrics.decidedCount,
+          shortfall_leakage_idr: metrics.shortfallTotal,
+          overcharge_r4_r5_idr: metrics.overchargeTotal,
+          open_folio_r3_idr: metrics.openFolioTotal,
+          total_absolute_impact_idr: metrics.absTotal,
+          net_signed_diff_idr: metrics.netTotal,
+        },
+        findings: appState.findings.map((f) => ({
+          id: f.id,
+          rule: f.rule,
+          title: f.title,
+          room: f.room,
+          folio: f.folio,
+          risk: f.risk,
+          score: f.score,
+          impact_type: f.impactType,
+          polarity_label: f.polarityLabel,
+          diff_idr: f.diff,
+          decision: f.decision,
+          note: f.note || '',
+          decided_at: f.decidedAt || null,
+        })),
+        audit_closed: appState.closed,
+        audit_closed_at: appState.closedAt,
+      };
+    }
+
+    function renderFolioTable() {
+      const tbody = document.getElementById('folio-table-body');
+      const jsonPreview = document.getElementById('json-payload-preview');
+      if (!tbody) return;
+      renderMasterData();
+
+      tbody.innerHTML = appState.findings
+        .map((f) => {
+          const decBadge =
+            f.decision === 'Setujui'
+              ? 'bg-teal-50 text-teal-800 border-teal-200'
+              : f.decision === 'Perlu Koreksi'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : f.decision === 'Eskalasi'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : 'bg-[#E0EEFF] text-[#0F294A] border-blue-200';
+
+          return `
+            <tr class="hover:bg-[#F6FAFF] transition">
+              <td class="py-3 px-4 font-mono font-bold text-[#1D4ED8]">${escapeHTML(f.rule)}</td>
+              <td class="py-3 px-4">
+                <div class="font-semibold text-[#0F294A]">${escapeHTML(f.room)}</div>
+                <div class="text-xs font-mono text-slate-500">${escapeHTML(f.folio)} • ${escapeHTML(f.title)}</div>
+              </td>
+              <td class="py-3 px-4">
+                <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getPolarityBadgeClass(f.impactType)}">
+                  ${escapeHTML(f.polarityLabel)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right font-mono font-bold ${getDiffTextClass(f.diff)}">
+                ${escapeHTML(formatRupiah(f.diff))}
+              </td>
+              <td class="py-3 px-4">
+                <span class="inline-flex rounded-md border px-2.5 py-0.5 text-xs font-semibold ${decBadge}">
+                  ${escapeHTML(f.decision)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">
+                ${f.note ? escapeHTML(f.note) : '<span class="text-slate-400 italic">Belum ada catatan</span>'}
+              </td>
+              <td class="py-3 px-4 text-xs font-mono text-slate-600">${f.decidedAt ? escapeHTML(new Date(f.decidedAt).toLocaleString('id-ID')) : '—'}</td>
+            </tr>`;
+        })
+        .join('');
+
+      if (jsonPreview) {
+        jsonPreview.textContent = JSON.stringify(buildExportPayload(), null, 2);
+      }
+    }
+
+    // Cegah CSV/formula injection di Excel & Sheets (sel berawalan = + - @), angka murni tetap utuh.
+    function csvCell(v) {
+      let t = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+$/.test(t)) t = "'" + t;
+      return `"${t.replace(/"/g, '""')}"`;
+    }
+
+    function exportAuditCSV() {
+      const rows = [
+        ['Tanggal Audit', 'Aturan', 'Judul Temuan', 'Kamar', 'Folio', 'Kategori Dampak', 'Selisih (IDR)', 'Keputusan', 'Catatan', 'Waktu Keputusan'],
+        ...appState.findings.map((f) => [
+          formatDateDDMMYYYY(appState.config.auditDate),
+          f.rule,
+          f.title,
+          f.room,
+          f.folio,
+          f.polarityLabel,
+          String(f.diff),
+          f.decision,
+          f.note || '',
+          f.decidedAt || '',
+        ]),
+      ];
+
+      const csvContent = rows
+        .map((r) => r.map(csvCell).join(','))
+        .join('\n');
+
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `night_audit_${appState.config.auditDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV rekonsiliasi berhasil diunduh.', 'success');
+    }
+
+    function copyAuditJSON() {
+      const text = JSON.stringify(buildExportPayload(), null, 2);
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('Payload JSON disalin ke clipboard.', 'success'))
+          .catch(() => copyAuditJSONLegacy(text));
+        return;
+      }
+      copyAuditJSONLegacy(text);
+    }
+
+    function copyAuditJSONLegacy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Payload JSON disalin ke clipboard.', 'success');
+      } catch (err) {
+        showToast('Gagal menyalin otomatis; payload tersedia di kotak pratinjau.', 'warn');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* -------------------- Berbagi: tautan, ekspor & impor (dengan validasi) -------------------- */
+
+    // Data dari tautan/file orang lain tidak dipercaya: semua field divalidasi & dibatasi sebelum dipakai.
+    function sanitizeState(st) {
+      if (!st || typeof st !== 'object') return null;
+      const d = st.data;
+      if (!d || typeof d.rateMaster !== 'object' || d.rateMaster === null || !Array.isArray(d.folios)) return null;
+      const str = (v, n = 40) => String(v == null ? '' : v).slice(0, n);
+      const num = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0);
+      const statuses = ['In-House', 'Checked-Out', 'No-Show', 'Cancelled'];
+      const rateMaster = {};
+      Object.entries(d.rateMaster).slice(0, 50).forEach(([k, v]) => {
+        if (/^[A-Z0-9_-]{2,10}$/.test(k) && num(v) > 0) rateMaster[k] = num(v);
+      });
+      const folios = d.folios.slice(0, 500)
+        .filter((f) => f && /^F\d{1,4}$/.test(String(f.id)) && statuses.includes(f.status))
+        .map((f) => ({
+          id: String(f.id), room: str(f.room), guestRef: str(f.guestRef), status: f.status,
+          ratePlan: str(f.ratePlan, 10).toUpperCase(), postedRate: Math.max(0, num(f.postedRate)),
+          dupCount: Math.max(0, num(f.dupCount)), balance: num(f.balance), policyOK: !!f.policyOK,
+        }));
+      const c = st.config || {};
+      const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, 100).map((x) => str(x, n));
+      const config = {
+        auditDate: /^\d{4}-\d{2}-\d{2}$/.test(c.auditDate) ? c.auditDate : DEFAULT_CONFIG.auditDate,
+        kasFisik: Math.max(0, num(c.kasFisik)), kasPos: Math.max(0, num(c.kasPos)),
+        unfolioRooms: list(c.unfolioRooms, 40), ratePlanChips: list(c.ratePlanChips, 60),
+      };
+      const okDec = ['Menunggu', 'Setujui', 'Perlu Koreksi', 'Eskalasi'];
+      const decisions = {};
+      Object.entries(st.decisions || {}).slice(0, 1000).forEach(([k, v]) => {
+        if (!v || typeof v !== 'object') return;
+        decisions[str(k, 60)] = {
+          decision: okDec.includes(v.decision) ? v.decision : 'Menunggu', note: str(v.note, 500),
+          decidedAt: v.decidedAt && !isNaN(Date.parse(v.decidedAt)) ? str(v.decidedAt) : null,
+        };
+      });
+      return { config, data: { rateMaster, folios }, decisions, closed: !!st.closed, closedAt: st.closedAt ? str(st.closedAt) : null };
+    }
+
+    function currentShareState() {
+      const decisions = {};
+      appState.findings.forEach((f) => { decisions[f.id] = { decision: f.decision, note: f.note, decidedAt: f.decidedAt || null }; });
+      return { config: appState.config, data: appState.data, decisions, closed: appState.closed, closedAt: appState.closedAt };
+    }
+
+    function encodeShare(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = '';
+      bytes.forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeShare(txt) {
+      const b64 = txt.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
+    }
+
+    function adoptState(st) {
+      appState.config = Object.assign({}, st.config);
+      appState.data = st.data;
+      appState._saved = st.decisions;
+      appState.closed = st.closed;
+      appState.closedAt = st.closedAt;
+    }
+
+    function loadFromHash() {
+      if (!location.hash.startsWith('#d=')) return;
+      try {
+        const st = sanitizeState(decodeShare(location.hash.slice(3)));
+        if (!st) throw new Error('invalid');
+        adoptState(st);
+        appState.fromLink = true;
+        setTimeout(() => showToast('Membuka snapshot dari tautan. Perubahan tidak disimpan lokal — gunakan Ekspor Data untuk menyimpan.', 'info'), 400);
+      } catch (e) {
+        setTimeout(() => showToast('Tautan bagikan tidak valid atau rusak; memakai data lokal.', 'warn'), 400);
+      }
+    }
+
+    function hydrateUI() {
+      document.getElementById('cfg-audit-date').value = appState.config.auditDate;
+      document.getElementById('cfg-kas-fisik').value = formatThousands(appState.config.kasFisik);
+      document.getElementById('cfg-kas-pos').value = formatThousands(appState.config.kasPos);
+      updateAuditDate(appState.config.auditDate);
+      renderChips();
+      syncConfigFindings();
+      applySavedDecisions();
+      syncCashRuleFinding(false);
+      renderFinalizeState();
+      recalculateAndRenderKPIs();
+      renderFindings();
+      renderFolioTable();
+    }
+
+    function copyText(text, okMsg) {
+      const done = () => showToast(okMsg, 'success');
+      const legacy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { showToast('Gagal menyalin otomatis; gunakan Ekspor Data.', 'warn'); }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done).catch(legacy);
+      else legacy();
+    }
+
+    function shareLink() {
+      const url = `${location.href.split('#')[0]}#d=${encodeShare(currentShareState())}`;
+      if (url.length > 12000) showToast('Data cukup besar; bila tautan gagal dibuka, gunakan Ekspor Data (.json).', 'warn');
+      if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        navigator.share({ title: document.title, url }).catch(() => {});
+        return;
+      }
+      copyText(url, 'Tautan bagikan disalin. Penerima melihat snapshot data & keputusan saat ini.');
+    }
+
+    function exportStateFile() {
+      const blob = new Blob([JSON.stringify(currentShareState(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `night_audit_state_${appState.config.auditDate}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Data audit diekspor. Bagikan file ini; penerima dapat memakai Impor Data.', 'success');
+    }
+
+    function importStateFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 2000000) { showToast('File terlalu besar (maks 2 MB).', 'warn'); input.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const st = sanitizeState(JSON.parse(reader.result));
+          if (!st) throw new Error('invalid');
+          adoptState(st);
+          appState.fromLink = false;
+          appState.findings = createDefaultFindings();
+          hydrateUI();
+          showToast('Data berhasil diimpor.', 'success');
+        } catch (e) {
+          showToast('File tidak valid: bukan ekspor data Night Audit Copilot.', 'warn');
+        }
+        input.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    /* -------------------- Initial Boot -------------------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      loadFromHash();
+      document.getElementById('cfg-audit-date').value = appState.config.auditDate;
+      document.getElementById('cfg-kas-fisik').value = formatThousands(appState.config.kasFisik);
+      document.getElementById('cfg-kas-pos').value = formatThousands(appState.config.kasPos);
+      updateAuditDate(appState.config.auditDate);
+      renderChips();
+      syncConfigFindings();
+      applySavedDecisions();
+      syncCashRuleFinding(false);
+      renderFinalizeState();
+      recalculateAndRenderKPIs();
+      renderFindings();
+      renderFolioTable();
+    });
+  </script>
+</body>
+</html>
