@@ -8,6 +8,11 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Night Audit Copilot — Rekonsiliasi Pendapatan Hotel" />
   <meta property="og:description" content="Rekonsiliasi night audit R0–R6: temuan, keputusan auditor, dashboard, dan ekspor CSV/JSON." />
+  <meta property="og:url" content="https://hooman0209.github.io/Night-Audit-Reconciliation-New/" />
+  <meta property="og:image" content="https://hooman0209.github.io/Night-Audit-Reconciliation-New/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌙%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -710,12 +715,19 @@
 
         <div class="xl:col-span-2 rounded-2xl border border-blue-200/90 bg-white p-5 shadow-xs">
           <h2 class="text-base font-bold text-[#0F294A]">Data Folio &amp; Reservasi</h2>
-          <p class="text-xs text-slate-500 mb-3">Setiap perubahan langsung menjalankan ulang aturan R0–R5 dan memperbarui temuan.</p>
+          <p class="text-xs text-slate-500 mb-2">Edit langsung di tabel; setiap perubahan menjalankan ulang aturan R0–R5 dan memperbarui temuan.</p>
+          <div class="mb-3 flex flex-wrap gap-2">
+            <label class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white hover:bg-[#E0EEFF] px-3 py-1.5 text-xs font-semibold text-[#0F294A] transition cursor-pointer">
+              <span>Impor CSV Folio</span>
+              <input type="file" accept=".csv,text/csv" class="sr-only" onchange="importFolioCSV(this)" />
+            </label>
+            <button type="button" onclick="downloadFolioTemplate()" class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white hover:bg-[#E0EEFF] px-3 py-1.5 text-xs font-semibold text-[#0F294A] transition cursor-pointer">Unduh Template CSV</button>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead><tr class="border-b border-blue-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <th class="py-2 px-3">Folio</th><th class="py-2 px-3">Kamar</th><th class="py-2 px-3">Status</th><th class="py-2 px-3">Rate Plan</th>
-                <th class="py-2 px-3 text-right">Tarif Diposting</th><th class="py-2 px-3 text-right">Posting Ganda</th><th class="py-2 px-3 text-right">Saldo</th><th class="py-2 px-3">Kebijakan Charge</th><th></th>
+                <th class="py-2 px-3 text-right">Tarif Diposting</th><th class="py-2 px-3 text-right">Posting Ganda</th><th class="py-2 px-3 text-right">Saldo</th><th class="py-2 px-3">Dasar Kebijakan</th><th></th>
               </tr></thead>
               <tbody id="folio-data-body" class="divide-y divide-blue-100"></tbody>
             </table>
@@ -771,12 +783,17 @@
      */
 
     const DEFAULT_CONFIG = {
-      auditDate: '2026-11-22',
+      auditDate: todayISO(),
       kasFisik: 1700000,
       kasPos: 1850000,
       unfolioRooms: ['Kamar 104'],
       ratePlanChips: [],
     };
+
+    function todayISO() {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
 
     // Data simulasi awal: master tarif (editable di tab Manajemen Folio) & folio/reservasi.
     function createDefaultData() {
@@ -1012,7 +1029,7 @@
       const n = Math.max(0, ...ids) + 1;
       appState.data.folios.push({
         id: `F${String(n).padStart(2, '0')}`, room, guestRef: `PSEUDO-G${8800 + n}`, status: gid('nf-status').value,
-        ratePlan: (gid('nf-plan').value || 'STD').trim().toUpperCase(),
+        ratePlan: cleanPlan(gid('nf-plan').value),
         postedRate: Math.max(0, parseNumberIDR(gid('nf-posted').value)),
         dupCount: Math.max(0, parseInt(gid('nf-dup').value, 10) || 0),
         balance: parseNumberIDR(gid('nf-balance').value),
@@ -1039,18 +1056,26 @@
           <td class="py-2 pr-2"><input value="${formatThousands(v)}" onchange="updateRate('${escapeHTML(code)}', this.value)" inputmode="numeric" aria-label="Tarif ${escapeHTML(code)}" class="w-full rounded-lg border border-blue-200 bg-[#F8FBFF] px-2.5 py-1.5 font-mono text-xs font-semibold" /></td>
           <td class="py-2 text-right"><button type="button" onclick="removeRate('${escapeHTML(code)}')" aria-label="Hapus ${escapeHTML(code)}" class="text-rose-600 font-bold cursor-pointer">×</button></td>
         </tr>`).join('') || '<tr><td class="py-2 text-xs italic text-slate-500">Master tarif kosong.</td></tr>';
-      fb.innerHTML = appState.data.folios.map((f) => `
-        <tr class="hover:bg-[#F6FAFF]">
-          <td class="py-2 px-3 font-mono font-bold text-[#1D4ED8]">${escapeHTML(f.id)}</td>
-          <td class="py-2 px-3 font-semibold">${escapeHTML(f.room)}</td>
-          <td class="py-2 px-3 text-xs">${escapeHTML(f.status)}</td>
-          <td class="py-2 px-3 font-mono text-xs">${escapeHTML(f.ratePlan)}</td>
-          <td class="py-2 px-3 text-right font-mono text-xs">${formatRupiah(f.postedRate)}</td>
-          <td class="py-2 px-3 text-right font-mono text-xs">${Number(f.dupCount) || 0}</td>
-          <td class="py-2 px-3 text-right font-mono text-xs">${formatRupiah(f.balance)}</td>
-          <td class="py-2 px-3 text-xs">${f.policyOK ? 'Ya' : 'Tidak'}</td>
-          <td class="py-2 px-3 text-right"><button type="button" onclick="removeFolio('${escapeHTML(f.id)}')" aria-label="Hapus folio ${escapeHTML(f.id)}" class="text-rose-600 font-bold cursor-pointer">×</button></td>
-        </tr>`).join('') || '<tr><td colspan="9" class="py-3 px-3 text-xs italic text-slate-500">Belum ada folio.</td></tr>';
+      if (appState.skipFolioRender) { appState.skipFolioRender = false; return; }
+      const cell = 'w-full rounded-md border border-blue-200 bg-[#F8FBFF] px-2 py-1 text-xs';
+      const statuses = ['In-House', 'Checked-Out', 'No-Show', 'Cancelled'];
+      fb.innerHTML = appState.data.folios.map((f) => {
+        const id = escapeHTML(f.id);
+        const inp = (field, val, cls, num) => `<input value="${escapeHTML(String(val))}"${num ? ' inputmode="numeric"' : ''} onchange="updateFolioField('${id}','${field}',this.value)" aria-label="${field} ${id}" class="${cell} ${cls}" />`;
+        const opts = statuses.map((x) => `<option${x === f.status ? ' selected' : ''}>${x}</option>`).join('');
+        return `
+        <tr>
+          <td class="py-1.5 px-2 font-mono font-bold text-[#1D4ED8]">${id}</td>
+          <td class="py-1.5 px-2">${inp('room', f.room, 'min-w-[6.5rem]')}</td>
+          <td class="py-1.5 px-2"><select onchange="updateFolioField('${id}','status',this.value)" aria-label="status ${id}" class="${cell}">${opts}</select></td>
+          <td class="py-1.5 px-2">${inp('ratePlan', f.ratePlan, 'w-20 font-mono uppercase')}</td>
+          <td class="py-1.5 px-2">${inp('postedRate', formatThousands(f.postedRate), 'text-right font-mono', true)}</td>
+          <td class="py-1.5 px-2">${inp('dupCount', Number(f.dupCount) || 0, 'w-16 text-right font-mono', true)}</td>
+          <td class="py-1.5 px-2">${inp('balance', formatThousands(f.balance), 'text-right font-mono', true)}</td>
+          <td class="py-1.5 px-2 text-center"><input type="checkbox"${f.policyOK ? ' checked' : ''} onchange="updateFolioField('${id}','policyOK',this.checked)" aria-label="kebijakan ${id}" /></td>
+          <td class="py-1.5 px-2 text-right"><button type="button" onclick="removeFolio('${id}')" aria-label="Hapus folio ${id}" class="text-rose-600 font-bold cursor-pointer">×</button></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="9" class="py-3 px-3 text-xs italic text-slate-500">Belum ada folio.</td></tr>';
     }
 
     function refreshAll() {
@@ -1174,7 +1199,7 @@
     /* -------------------- Configuration & Chip Handlers -------------------- */
 
     function updateAuditDate(isoValue) {
-      appState.config.auditDate = isoValue || '2026-11-22';
+      appState.config.auditDate = isoValue || todayISO();
       const formatted = formatDateDDMMYYYY(appState.config.auditDate);
       document.getElementById('header-audit-badge').querySelector('span').textContent = `Audit ${formatted}`;
       document.getElementById('pill-audit-date').textContent = `Malam audit ${formatted}`;
@@ -2138,6 +2163,101 @@
       document.body.removeChild(ta);
     }
 
+    const FOLIO_STATUSES = ['In-House', 'Checked-Out', 'No-Show', 'Cancelled'];
+    const cleanPlan = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STD';
+
+    function updateFolioField(id, field, value) {
+      const f = appState.data.folios.find((x) => x.id === id);
+      if (!f) return;
+      if (field === 'room') {
+        const r = String(value).trim().slice(0, 40);
+        if (!r) { showToast('Nomor kamar tidak boleh kosong.', 'warn'); renderFolioTable(); return; }
+        f.room = /^\d+$/.test(r) ? `Kamar ${r}` : r;
+      } else if (field === 'status') {
+        if (!FOLIO_STATUSES.includes(value)) return;
+        f.status = value;
+      } else if (field === 'ratePlan') f.ratePlan = cleanPlan(value);
+      else if (field === 'postedRate') f.postedRate = Math.max(0, parseNumberIDR(value));
+      else if (field === 'dupCount') f.dupCount = Math.max(0, parseInt(value, 10) || 0);
+      else if (field === 'balance') f.balance = parseNumberIDR(value);
+      else if (field === 'policyOK') f.policyOK = !!value;
+      else return;
+      appState.skipFolioRender = true; // jaga fokus kursor di tabel saat mengetik
+      refreshAll();
+      appState.skipFolioRender = false;
+    }
+
+    function parseCSVLine(line, d) {
+      const out = [];
+      let cur = '';
+      let q = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (q) {
+          if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch;
+        } else if (ch === '"') q = true;
+        else if (ch === d) { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur);
+      return out.map((x) => x.trim());
+    }
+
+    function normalizeStatus(v) {
+      const k = String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+      if (k === 'inhouse') return 'In-House';
+      if (['checkedout', 'checkout', 'co'].includes(k)) return 'Checked-Out';
+      if (k === 'noshow') return 'No-Show';
+      if (['cancelled', 'canceled', 'cancel', 'batal'].includes(k)) return 'Cancelled';
+      return null;
+    }
+
+    function importFolioCSV(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 1000000) { showToast('File terlalu besar (maks 1 MB).', 'warn'); input.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+        if (!lines.length) { showToast('File CSV kosong.', 'warn'); input.value = ''; return; }
+        const d = lines[0].includes(';') && !lines[0].includes(',') ? ';' : ',';
+        const rows = lines.map((l) => parseCSVLine(l, d));
+        if (/kamar|room/i.test(rows[0][0])) rows.shift();
+        let ok = 0;
+        let bad = 0;
+        let n = Math.max(0, ...appState.data.folios.map((f) => Number(String(f.id).slice(1)) || 0));
+        rows.slice(0, 500).forEach((c) => {
+          let room = (c[0] || '').slice(0, 40);
+          const status = normalizeStatus(c[1]);
+          if (!room || !status) { bad++; return; }
+          if (/^\d+$/.test(room)) room = `Kamar ${room}`;
+          n += 1;
+          appState.data.folios.push({
+            id: `F${String(n).padStart(2, '0')}`, room, guestRef: `PSEUDO-G${8800 + n}`, status, ratePlan: cleanPlan(c[2]),
+            postedRate: Math.max(0, parseNumberIDR(c[3])), dupCount: Math.max(0, parseInt(c[4], 10) || 0), balance: parseNumberIDR(c[5]),
+            policyOK: /^(ya|y|yes|1|true)$/i.test(c[6] || ''),
+          });
+          ok++;
+        });
+        refreshAll();
+        showToast(`Impor CSV: ${ok} folio ditambahkan${bad ? `, ${bad} baris dilewati (kamar/status tidak valid)` : ''}.`, bad ? 'warn' : 'success');
+        input.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadFolioTemplate() {
+      const csv = '\uFEFFkamar,status,rate_plan,tarif_diposting,posting_ganda,saldo,dasar_kebijakan\r\n110,In-House,STD,350000,0,0,tidak\r\n111,Checked-Out,DLX,450000,0,150000,tidak\r\n112,No-Show,STD,350000,0,0,ya\r\n';
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'template_folio.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Template CSV diunduh. Kolom: kamar, status, rate_plan, tarif, posting ganda, saldo, dasar kebijakan.', 'info');
+    }
+
     /* -------------------- Berbagi: tautan, ekspor & impor (dengan validasi) -------------------- */
 
     // Data dari tautan/file orang lain tidak dipercaya: semua field divalidasi & dibatasi sebelum dipakai.
@@ -2156,7 +2276,7 @@
         .filter((f) => f && /^F\d{1,4}$/.test(String(f.id)) && statuses.includes(f.status))
         .map((f) => ({
           id: String(f.id), room: str(f.room), guestRef: str(f.guestRef), status: f.status,
-          ratePlan: str(f.ratePlan, 10).toUpperCase(), postedRate: Math.max(0, num(f.postedRate)),
+          ratePlan: cleanPlan(f.ratePlan), postedRate: Math.max(0, num(f.postedRate)),
           dupCount: Math.max(0, num(f.dupCount)), balance: num(f.balance), policyOK: !!f.policyOK,
         }));
       const c = st.config || {};
